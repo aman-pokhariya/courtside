@@ -1,0 +1,17 @@
+# Dependencies (re-created by "npm run setup")
+node_modules/
+
+# Build output
+dist/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Logs and editor junk
+*.log
+.DS_Store
+Thumbs.db
+.vercel
+coverage/

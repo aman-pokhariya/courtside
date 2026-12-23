@@ -36,6 +36,8 @@ await page.locator('[data-testid="play"]').click({ timeout: 10000 });
 await wait(1200);
 await page.locator('[data-testid="pick-legend"]').click({ timeout: 10000 });
 await wait(1200);
+await page.locator('[data-testid="pick-venue"]').click({ timeout: 10000 });
+await wait(1200);
 const card = page.locator(`[data-testid="mode-${MODE}"]`);
 await card.click({ timeout: 10000 });
 await wait(500);

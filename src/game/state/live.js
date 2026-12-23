@@ -1,0 +1,33 @@
+import { Vector3 } from 'three';
+
+// Values that change every frame. React state would re-render 60 times a
+// second, so per-frame data lives in this plain object instead. The player
+// controller WRITES it; effects, camera and HUD code only READ it
+// (except camera.trauma, which effects may add to for screen shake).
+export const live = {
+  ball: {
+    position: new Vector3(0, 1, 8),
+    velocity: new Vector3(),
+    inFlight: false,      // true while a shot is in the air
+    held: true,           // dribbling / in the hands
+    onFire: false,        // 3+ makes in a row
+  },
+  player: {
+    position: new Vector3(0, 0, 8),
+    yaw: 0,
+    speed: 0,
+    heightM: 1.88,
+  },
+  camera: {
+    trauma: 0,            // 0..1; add to it for screen shake, it decays by itself
+  },
+  // Hoop rim positions for effects (copied from courtConfig.HOOPS)
+  hoops: [],
+  // Solid floor obstacles (hoop stanchions and poles), registered by the
+  // venue's hoops. See court/obstacles.js.
+  obstacles: [],
+};
+
+export function addTrauma(amount) {
+  live.camera.trauma = Math.min(1, live.camera.trauma + amount);
+}

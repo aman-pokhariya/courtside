@@ -1,78 +1,125 @@
-# Courtside
+# Courtside Legends
 
-**A portfolio you can play.** Walk a 3D basketball court, pick a project from the ball rack and sink a shot to open it. Visitors who'd rather read can switch to a classic scrolling view.
+**A 3D basketball game that runs in your browser.** Pick an all-time great and a venue (an NBA arena, a beach at sunset, an Indian gully court and seven more), hit the green on the shot meter, dunk, drain logo threes and chase records across four game modes.
 
-Courtside started as my portfolio and is now a project of its own. My current portfolio is at [aman-pokhariya.github.io](https://aman-pokhariya.github.io).
-
-It's a full-stack app with two sides:
-
-- **A public website** that anyone with the link can view. Nobody signs up, and nothing about visitors is stored.
-- **A private dashboard** where only the owner logs in to add, edit and delete everything on the site.
-
-Built with **MongoDB, Express, React and Node.js**, and explained step by step in the [25-part build guide](guide/README.md).
-
-## Features
-
-| Area | What you get |
-|---|---|
-| Public site | A sunset hero that sets as you scroll (parallax), day and night themes, a bento-grid About, skills, projects with technology filters and a 3D orbit view, live GitHub stats, a blog, an experience and education timeline, certificates, a contact form |
-| Motion and effects | A Crazy/Calm switch for every visitor (and automatic calm for "reduce motion"), smooth scrolling, a custom cursor, magnetic buttons, 3D tilt cards, scroll storytelling (a pinned sideways gallery, a scroll-lit statement, a velocity marquee, a progress bar), page transitions where covers and titles fly between pages, an intro, sound design made in code, confetti, Matrix rain and a constellation |
-| Extras | An AI chat that answers questions about the portfolio (Claude API), a live visitor counter (WebSockets), a Ctrl+K command palette, a terminal with commands, a hidden easter egg, and AmanOS: the whole site as a desktop with windows |
-| Dashboard | Login with optional two-factor codes, an overview with anonymous visitor charts and a setup checklist, profile editor, create/edit/delete for projects, skills, experience, education, certificates and blog posts, drag-and-drop order, image and PDF uploads, Markdown editor with preview |
-| Security | No sign-up route, bcrypt-hashed password, TOTP two-factor login with hashed recovery codes, JWT in an httpOnly SameSite=Strict cookie, rate limits, Zod validation on every request, Helmet headers, only safe links allowed |
-| Privacy | No visitor accounts, cookies or tracking. Visits and views are anonymous counters. Contact messages are emailed and AI chats are never stored |
-| Speed | Vercel's CDN keeps a copy of public data so visitors don't wait for a sleeping server, code splitting (three.js, Lenis and the dashboard load only when needed), WebP images, automatic Cloudinary image optimisation, scroll effects that share one animation frame, and animations that pause off screen |
-| Quality | 43 automated API tests, including two-factor login, the AI chat (with a fake Claude) and live WebSocket counts |
-
-## Tech stack
-
-| Part | Tools |
-|---|---|
-| Frontend | React 19, Vite, React Router, TanStack Query, Axios, React Hook Form, Tailwind CSS 4, react-markdown, three.js with React Three Fiber, dnd-kit, Lenis (smooth scrolling) |
-| Browser APIs | View Transitions, scroll-driven animations, Web Audio, Web Animations, Canvas 2D, IntersectionObserver |
-| Backend | Node.js, Express 5, Mongoose, Zod, jsonwebtoken, bcryptjs, Helmet, express-rate-limit, Multer, ws (WebSockets), otpauth and qrcode (two-factor login), Anthropic SDK |
-| Services | MongoDB Atlas (database), Cloudinary (files), Resend (email), Anthropic (AI chat), GitHub API (stats) |
-| Hosting | Vercel (website), Render (API) |
+Courtside Legends is version 2 of Courtside, which started as my 3D basketball-court portfolio. The portfolio parts (projects, blog, admin dashboard, database) are gone; the [old version](https://github.com/aman-pokhariya/courtside/tree/ad744698f2b169b0653cb69069799490e074fd01) is still in the git history. What's left is a pure game that needs **no server and no database**: `npm run build` produces plain files that any static host can serve.
 
 ## Quick start
 
-You need Node.js 22.22 or newer.
+You need Node.js 22.12 or newer.
 
 ```bash
-npm run setup          # installs everything and creates server/.env
-# put your MongoDB connection string in server/.env   (guide Part 2)
-npm run seed           # loads starter content
-# put ADMIN_EMAIL and ADMIN_PASSWORD in server/.env   (guide Part 6)
-npm run create-admin   # creates your login, then delete ADMIN_PASSWORD from .env
-npm run dev            # website: http://localhost:5173   dashboard: http://localhost:5173/admin
+git clone https://github.com/aman-pokhariya/courtside.git
+cd courtside
+npm install        # first time only
+npm run dev        # open http://localhost:5190
 ```
-
-## Scripts
-
-Run these from the project root.
 
 | Command | What it does |
 |---|---|
-| `npm run setup` | Installs packages for the root, server and client, and creates `server/.env` |
-| `npm run dev` | Starts the API (port 5000) and the website (port 5173) together |
-| `npm run seed` | Adds starter content to an empty database or appends missing catalog projects to an existing portfolio while preserving its records |
-| `npm run seed:reset` | Deletes all content (not your admin account) and seeds again |
-| `npm run create-admin` | Creates your admin account, or resets its password |
-| `npm run disable-2fa` | Turns off two-factor login if you lose your phone and recovery codes |
-| `npm test` | Runs the API tests against a temporary in-memory database |
-| `npm run build` | Builds the website for production into `client/dist` |
+| `npm run dev` | Starts the game with live reload on port 5190 |
+| `npm run build` | Builds the game into `dist/` for hosting |
+| `npm run preview` | Serves the built `dist/` folder on port 4190 |
+| `npm test` | Runs the unit tests (rules, roster, audio, animation rigs) |
+| `node scripts/dev/shot.mjs <url> <file.png>` | Takes a screenshot of any page of the running dev server (needs Playwright, see [TESTING.md](TESTING.md)) |
+| `node scripts/e2e/smoke.mjs` | Clicks through the whole game in Microsoft Edge and saves screenshots (see [TESTING.md](TESTING.md)) |
 
-## Folders
+## How to play
+
+| Key | Action |
+|---|---|
+| `W` `A` `S` `D` / arrows | Move (relative to the camera) |
+| `Shift` | Sprint |
+| `CapsLock` | Walk / run toggle |
+| `Space` (hold, then let go) | Shoot: release while the needle is in the **green** window. The bright centre is a **perfect** release (always a swish) |
+| `Space` near the rim | Dunk (legends with a dunk rating of 55 or more) |
+| `Q` / `E`, or drag the mouse | Turn the camera; the mouse wheel zooms |
+| `V` | Switch camera: follow, broadcast, close, sky |
+| `R` | Recall a loose ball |
+| `Esc` / `P` | Pause menu (settings, restart, change legend, venue or mode) |
+
+On phones and tablets a joystick and a SHOOT button appear.
+
+**The green window** is different for every legend and every spot on the floor. Better shooters get a wider window, deep shots get a narrower one, and each legend has one signature ability that bends the rules. Make three in a row and you're **on fire**: the window grows and the ball burns.
+
+## The legends
+
+| Legend | # | Height | Signature ability |
+|---|---|---|---|
+| Steph Curry | 30 | 6'2" | **Logo Range**: deep threes keep a full-size green window and score +1 |
+| Michael Jordan | 23 | 6'6" | **Air Time**: dunks from further out, longer hang time, +1 per dunk |
+| Kobe Bryant | 24 | 6'6" | **Mamba Mentality**: green window doubles in the last 10 seconds |
+| LeBron James | 23 | 6'9" | **Freight Train**: fast for his size, huge dunks |
+| Shaquille O'Neal | 32 | 7'1" | **Glass Breaker**: dunks can shatter the backboard (but threes are hard) |
+| Allen Iverson | 3 | 6'0" | **The Crossover**: fastest player, quickest first step |
+| Kevin Durant | 35 | 6'11" | **Unblockable**: widest mid-range green window |
+| Larry Bird | 33 | 6'9" | **Called Shot**: money balls are worth 3 in the Three-Point Contest |
+
+Every legend has a detailed human body and face of their own, moved by motion capture. Jersey and shorts are simulated cloth that swings when the player runs, stops and jumps. On the legend screen, press `F` for a **face close-up**. [HOW-THE-PLAYERS-WORK.md](HOW-THE-PLAYERS-WORK.md) explains how it all works, with videos to learn more.
+
+Names, ratings, heights and kits are in [`src/game/characters/roster.js`](src/game/characters/roster.js). Body and face shapes are in [`scripts/humans/legends.mjs`](scripts/humans/legends.mjs); the [guide next to it](scripts/humans/README.md) shows how to change a face. The bodies are built from the free [MakeHuman](https://static.makehumancommunity.org/) model (CC0, see the [credits](public/models/humans/CREDITS.md)).
+
+> These are fan tributes for a personal, non-commercial project. Real names and likenesses belong to the players, so if you ever publish the game commercially, rename the roster first (one file). Team names and logos are deliberately not used: jerseys show city names.
+
+## The venues
+
+| Venue | What it is |
+|---|---|
+| Legends Arena | Official NBA-style arena: sold-out night game, jumbotron, glossy hardwood |
+| Sunset Beach | Sea-shore court with waves, palm trees and a golden sunset |
+| Gully Court | Indian street court in a busy, colourful lane |
+| Skyline Rooftop | Court on top of a skyscraper, city lights all around |
+| Neighbourhood Park | Park court with chain nets and big trees on a sunny afternoon |
+| Old School Gym | School gym with wooden bleachers and championship banners |
+| Under the Bridge | Urban cage court under a highway overpass |
+| Neon Rain | Night street court; wet asphalt mirrors the neon signs |
+| Red Rock Canyon | Court on a desert mesa between red cliffs |
+| Alpine Court | Mountain court with snow banks, pine trees and falling snow |
+
+Every venue uses the same regulation court and hoop positions, so the rules and records are the same everywhere. Venues load only when you pick them. Skies, lighting and many surfaces come from real HDR photos and PBR textures from [Poly Haven](https://polyhaven.com) (CC0, free to use); [`public/venues/CREDITS.md`](public/venues/CREDITS.md) lists them.
+
+**Shortcut links** jump straight into a game, handy for testing or sharing: `http://localhost:5190/?legend=jordan&venue=gully&autostart=shootaround` (optional `&quality=low|medium|high|ultra`; `autostart` also takes `blitz`, `three-point` or `around-world`).
+
+## Game modes
+
+| Mode | Rules | Record |
+|---|---|---|
+| 🏀 Shootaround | Free play on both hoops, no clock. Chase your own rebounds | Points |
+| ⏱️ 60-Second Blitz | Ball comes back automatically. +1 for perfect releases, double points when on fire | Points |
+| 🎯 Three-Point Contest | 5 racks × 5 balls in 60 s. 1 point per make, money ball = 2 | Points (max 30) |
+| 🌍 Around the World | Make a shot from each of 7 spots. Fastest time wins | Time (lower is better) |
+
+Records are saved in your browser (localStorage), so nothing is sent anywhere.
+
+## How the code is organised
 
 ```
-Portfolio/
-├── client/          React website and dashboard (deployed to Vercel)
-├── server/          Express API (deployed to Render)
-├── guide/           The 25-part build guide
-├── docs/            The old static site, still served by GitHub Pages
-└── render.yaml      Tells Render how to deploy the API
+courtside/
+├── public/models/        The skeleton and sneakers (player.glb), the idle/walk/run/jump animations, and humans/ (the legends' bodies and skins)
+├── public/venues/<id>/   Each venue's HDR sky, textures and thumbnail (plus CREDITS.md)
+├── src/
+│   ├── App.jsx           Shows one screen at a time: title → legend → venue → mode → game
+│   └── game/
+│       ├── GameScreen.jsx    The game: canvas, rules, HUD, pause and results
+│       ├── state/            store.js (screens, settings, records), events.js (event bus), live.js (per-frame data)
+│       ├── modes/            scoring.js and modes.js: all the rules as plain, tested functions
+│       ├── characters/       roster.js (the legends) and the 3D legend bodies, celebrations, turntable
+│       ├── court/            PlayerAndShot.jsx (movement, shooting, dunks, camera), the ball and the animation rigs
+│       ├── venues/           registry.js (the 10 venues), VenueScene.jsx, one folder per venue, and shared/ (hoops, court lines, sun, sky)
+│       ├── graphics/         Quality presets, post-processing, crowd, banners
+│       ├── effects/          3D particles (trails, fire, confetti, glass) and on-screen callouts
+│       ├── audio/            Every sound and both music tracks, generated in code (no audio files)
+│       └── ui/               Title, legend select, venue select, mode select, HUD, pause, results, settings
+├── scripts/humans/       Builds the legends' bodies, faces and jerseys (only needed to change them)
+└── tests/                Unit tests (node --test)
 ```
+
+The parts talk through **events** instead of importing each other: the player code announces `shot:result`, `dunk`, `fire:start` and so on (see the catalogue at the top of [`src/game/state/events.js`](src/game/state/events.js)), and the sound, effects, crowd and lighting code each listen for what they care about.
+
+## Tech
+
+React 19, Vite 8, Tailwind CSS 4, three.js with React Three Fiber and drei, `@react-three/postprocessing`, and the Web Audio API.
 
 ## Deploying
 
-Everything runs on free plans, except the optional AI chat, which uses a little prepaid Anthropic credit. [Part 10 of the guide](guide/part-10-deploy.md) walks through MongoDB Atlas, Render and Vercel step by step, and [Part 20](guide/part-20-amanos-deploy.md) adds the settings for the newer features.
+Run `npm run build` and upload the `dist/` folder to any static host (Vercel, Netlify, GitHub Pages or Cloudflare Pages). There are no environment variables or servers to set up.

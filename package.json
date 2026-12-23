@@ -1,18 +1,31 @@
 {
-  "name": "courtside",
+  "name": "courtside-legends",
+  "version": "2.2.0",
   "private": true,
-  "description": "Courtside: a portfolio you can play, built with MERN. A public site anyone can view, plus a private admin dashboard.",
+  "description": "Courtside Legends: a 3D basketball game in the browser. Pick a legend, choose a mode and shoot for the record.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
-    "setup": "npm install && npm install --prefix server && npm install --prefix client && node server/src/scripts/setupEnv.js",
-    "dev": "concurrently --names server,client --prefix-colors blue,magenta --kill-others-on-fail \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
-    "seed": "npm run seed --prefix server",
-    "seed:reset": "npm run seed:reset --prefix server",
-    "create-admin": "npm run create-admin --prefix server",
-    "disable-2fa": "npm run disable-2fa --prefix server",
-    "test": "npm test --prefix server",
-    "build": "npm run build --prefix client"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "postprocessing": "^6.39.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
-    "concurrently": "^10.0.6"
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.2",
+    "tailwindcss": "^4.3.3",
+    "vite": "^8.3.5"
   }
 }

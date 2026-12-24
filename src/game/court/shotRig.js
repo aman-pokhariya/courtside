@@ -1,4 +1,5 @@
-import { Box3, Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { AVATAR_REST } from '../characters/bodyBuild.js';
 import { createLimbReach } from './dribbleRig.js';
 
 const FORWARD = new Vector3(0, 0, 1);
@@ -37,7 +38,8 @@ function getLeg(scene, side, restFrame) {
   };
 }
 
-export function createShotRig(scene) {
+// body: where its soles and its crown are, in the rest pose.
+export function createShotRig(scene, body = AVATAR_REST) {
   const hips = scene.getObjectByName('Hips');
   const spine = scene.getObjectByName('Spine');
   const neck = scene.getObjectByName('Neck');
@@ -45,13 +47,12 @@ export function createShotRig(scene) {
   const left = getArm(scene, 'Left');
   if (!hips || !spine || !neck || !right || !left) return null;
 
-  // Calibrate ankle and hip heights against the avatar's shoe soles. The
-  // actor is normalized to 1.88 m before playing an animation.
+  // Calibrate ankle and hip heights against the shoe soles. The actor is
+  // normalized to 1.88 m before playing an animation.
   scene.updateWorldMatrix(true, true);
-  const bounds = new Box3().setFromObject(scene);
   const restFrame = {
     inverseRotation: scene.getWorldQuaternion(new Quaternion()).invert(),
-    height: (joint) => (joint.getWorldPosition(new Vector3()).y - bounds.min.y) * 1.88 / (bounds.max.y - bounds.min.y),
+    height: (joint) => (joint.getWorldPosition(new Vector3()).y - body.bottom) * 1.88 / (body.top - body.bottom),
   };
   const hipHeight = restFrame.height(hips);
   const rightLeg = getLeg(scene, 'Right', restFrame);

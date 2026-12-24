@@ -6,21 +6,20 @@
 //
 // Assets (Poly Haven, CC0): Old Wooden Floor 01, Concrete Block Wall and the
 // "School Hall" HDRI for reflections. Names are made up (no real schools).
-import { useFrame, useLoader, useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { ArchitectureBatch, tubeBetween } from '../../court/arenaArchitectureUtils.jsx';
 import { HOOPS } from '../../court/courtConfig.js';
-import Crowd from '../../graphics/Crowd.jsx';
+import Crowd from '../../crowd/Crowd.jsx';
 import { arenaPulse } from '../../graphics/arenaPulse.js';
-import { publicUrl } from '../../publicUrl.js';
+import { usePictures } from '../../loading/pictures.js';
+import Sky from '../../loading/Sky.jsx';
 import HardwoodFloor from '../arena/HardwoodFloor.jsx';
 import { useArenaEvents } from '../arena/arenaRig.jsx';
 import Hoop from '../shared/Hoop.jsx';
-import VenueEnvironment from '../shared/VenueEnvironment.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 
-const BASE = publicUrl('venues/gym/');
 
 export const look = { exposure: 1.0, bloom: 0.35, vignette: 0.45, contrast: 0.05, saturation: 0.02 };
 
@@ -30,6 +29,9 @@ const HALF_L = 30.6;
 const WALL_H = 12;
 const MAROON = '#6a1c26';
 const GOLD = '#d9a72e';
+const SCHOOL_COLOURS = [MAROON, GOLD]; // what the fans wear
+// The light on the people: lamps above, the sunny floor in front of them.
+const LIGHT_ON_PEOPLE = { above: [0.95, 0.84, 0.68], front: [0.52, 0.43, 0.33], around: [0.24, 0.22, 0.2] };
 const SUN_DIR = [0.62, 0.62, 0.22]; // from the east windows, mid-afternoon
 
 const FLOOR_PAINT = {
@@ -55,7 +57,7 @@ const FLOOR_PAINT = {
 // ---------- textures ----------
 
 function useBlockTextures(width, height) {
-  const [diff, nor, rough] = useLoader(THREE.TextureLoader, [`${BASE}block_diff_1k.jpg`, `${BASE}block_nor_gl_1k.jpg`, `${BASE}block_rough_1k.jpg`]);
+  const [diff, nor, rough] = usePictures(['gym/block_diff', 'gym/block_nor', 'gym/block_rough']);
   return useMemo(() => {
     const make = (t, srgb) => {
       const c = t.clone();
@@ -75,7 +77,7 @@ function canvasTexture(width, height, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  draw(canvas.getContext('2d'), width, height);
+  draw(canvas.getContext('2d', { willReadFrequently: true }), width, height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -247,7 +249,8 @@ function SunBeams() {
     return list;
   }, []);
   const geometry = useMemo(() => new THREE.PlaneGeometry(3.2, 1, 1, 1), []);
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  // Also the shared material: it would hold on to the old picture after every game.
+  useEffect(() => () => { geometry.dispose(); beamMaterial.dispose(); }, [geometry]);
   useFrame(({ clock }) => {
     beamMaterial.uniforms.uOpacity.value = 0.06 + Math.sin(clock.elapsedTime * 0.4) * 0.008;
   });
@@ -309,12 +312,12 @@ function RoofTrusses() {
 }
 
 // Wooden pull-out bleachers along one sideline, with a few fans.
-function Bleachers({ side, density }) {
-  const ROWS = 8;
-  const TREAD = 0.5;
+function Bleachers({ side, density, level }) {
+  const ROWS = 7;
+  const TREAD = 0.62; // room for the legs
   const RISE = 0.28;
   const LENGTH = 34;
-  const front = side * 15.6;
+  const front = side * 15.35;
   const parts = useMemo(() => {
     const boards = [];
     const footboards = [];
@@ -324,7 +327,7 @@ function Bleachers({ side, density }) {
       const x = front + side * (row * TREAD);
       const y = 0.42 + row * RISE;
       boards.push({ position: [x + side * 0.12, y, 0], scale: [0.26, 0.05, LENGTH] });
-      footboards.push({ position: [x - side * 0.12, y - 0.24, 0], scale: [0.24, 0.035, LENGTH] });
+      footboards.push({ position: [x - side * 0.25, y - 0.44, 0], scale: [0.5, 0.035, LENGTH] });
       skirts.push({ position: [x + side * 0.12, (y - 0.03) / 2, 0], scale: [0.06, y - 0.03, LENGTH] });
       for (let z = -LENGTH / 2 + 0.4; z <= LENGTH / 2 - 0.4; z += 0.58) seats.push({ position: [x + side * 0.12, y + 0.03, z] });
     }
@@ -335,7 +338,7 @@ function Bleachers({ side, density }) {
       <ArchitectureBatch parts={parts.boards} color="#c08a4e" metalness={0} roughness={0.55} castShadow />
       <ArchitectureBatch parts={parts.footboards} color="#9c6c3a" metalness={0} roughness={0.6} />
       <ArchitectureBatch parts={parts.skirts} color="#3b3330" metalness={0.2} roughness={0.8} />
-      <Crowd seats={parts.seats} density={density} seed={side < 0 ? 61 : 62} brightness={0.95} />
+      <Crowd seats={parts.seats} density={density} seed={side < 0 ? 61 : 62} facing={(-side * Math.PI) / 2} level={level} team={SCHOOL_COLOURS} fans={0.45} light={LIGHT_ON_PEOPLE} />
     </group>
   );
 }
@@ -424,12 +427,12 @@ function BannersAndBoard({ scoreboardTexture }) {
 
 export default function GymVenue({ quality, northNetPulseRef, southNetPulseRef, scoreboardTexture }) {
   useArenaEvents();
-  const bleacherFans = Math.min(0.42, quality.crowdDensity * 0.45);
+  const bleacherFans = Math.min(0.6, quality.crowdDensity * 0.7);
   return (
     <group>
       <color attach="background" args={['#2a2520']} />
       <fog attach="fog" args={['#3a3128', 55, 140]} />
-      <VenueEnvironment files={`${BASE}school_hall_1k.hdr`} background={false} environmentIntensity={0.55} rotationY={0.6} />
+      <Sky picture="gym/sky" light={0.55} brightness={0} rotationY={0.6} />
       <hemisphereLight args={['#fff1dc', '#6b4a2b', 0.45]} />
       {/* Overhead high-bay lamps (no shadows) */}
       {[-12, 12].map((z) => (
@@ -437,7 +440,7 @@ export default function GymVenue({ quality, northNetPulseRef, southNetPulseRef, 
       ))}
       <VenueSun quality={quality} direction={SUN_DIR} intensity={2.3} color="#ffe2b6" softness={2.5} />
 
-      <HardwoodFloor quality={quality} base={BASE} size={[HALF_W * 2, HALF_L * 2]} paint={FLOOR_PAINT} lines={{ lines: '#f5efe2', lineWidth: 6, arcColor: '#f5efe2', wear: 0.15, seed: 4 }} gloss={0.7} roughness={0.5} clearcoatRoughness={0.3} />
+      <HardwoodFloor quality={quality} wood="gym/wood" size={[HALF_W * 2, HALF_L * 2]} paint={FLOOR_PAINT} lines={{ lines: '#f5efe2', lineWidth: 6, arcColor: '#f5efe2', wear: 0.15, seed: 4 }} gloss={0.7} roughness={0.5} clearcoatRoughness={0.3} />
 
       <Hoop hoop={HOOPS[0]} netPulseRef={northNetPulseRef} quality={quality} variant="gym" net="nylon" />
       <Hoop hoop={HOOPS[1]} netPulseRef={southNetPulseRef} quality={quality} variant="gym" net="nylon" />
@@ -446,8 +449,8 @@ export default function GymVenue({ quality, northNetPulseRef, southNetPulseRef, 
       <Windows />
       {quality.lightShafts && <SunBeams />}
       <RoofTrusses />
-      <Bleachers side={-1} density={bleacherFans} />
-      <Bleachers side={1} density={bleacherFans * 0.8} />
+      <Bleachers side={-1} density={bleacherFans} level={quality.level} />
+      <Bleachers side={1} density={bleacherFans * 0.8} level={quality.level} />
       <BannersAndBoard scoreboardTexture={scoreboardTexture} />
     </group>
   );

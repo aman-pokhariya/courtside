@@ -3,6 +3,7 @@ import { installAudioEventBridge } from './game/audio/eventBridge.js';
 import { sfx } from './game/audio/sfx.js';
 import { useGameStore } from './game/state/store.js';
 import CharacterSelect from './game/ui/CharacterSelect.jsx';
+import { loadStage } from './game/loading/ahead.js';
 import LoadingScreen from './game/ui/LoadingScreen.jsx';
 import ModeSelect from './game/ui/ModeSelect.jsx';
 import TitleScreen from './game/ui/TitleScreen.jsx';
@@ -11,13 +12,12 @@ import VenueSelect from './game/ui/VenueSelect.jsx';
 // Sounds react to game events (shots, dunks, buzzer...). Installed once.
 installAudioEventBridge();
 
-// The 3D game (three.js + the arena) downloads only when a game starts.
-const GameScreen = lazy(() => import('./game/GameScreen.jsx'));
+const GameStage = lazy(loadStage);
 
 // One screen at a time: title -> select (legend) -> venue -> modes -> game.
+// The 3D court opens with the mode menu, which lies on top of it.
 export default function App() {
   const screen = useGameStore((s) => s.screen);
-  const session = useGameStore((s) => s.session);
   const settings = useGameStore((s) => s.settings);
 
   // Browsers only allow sound after the first click or key press.
@@ -42,12 +42,12 @@ export default function App() {
       {screen === 'title' && <TitleScreen />}
       {screen === 'select' && <CharacterSelect />}
       {screen === 'venue' && <VenueSelect />}
-      {screen === 'modes' && <ModeSelect />}
-      {screen === 'game' && (
-        <Suspense fallback={<LoadingScreen label="Warming up the arena" />}>
-          <GameScreen key={session} />
+      {(screen === 'modes' || screen === 'game') && (
+        <Suspense fallback={<LoadingScreen label="Warming up" />}>
+          <GameStage />
         </Suspense>
       )}
+      {screen === 'modes' && <ModeSelect />}
     </main>
   );
 }

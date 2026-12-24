@@ -75,6 +75,20 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--color-
   box-shadow: 0 30px 80px -30px rgb(0 0 0 / .8);
 }
 
+/* Panels on top of the 3D view. No blur behind them: the graphics card would
+   have to blur the moving picture again for every frame. */
+.hud-panel { background: rgb(9 14 21 / .78); border: 1px solid rgb(255 255 255 / .12); }
+
+/* Buttons on top of the 3D view: dark enough to see in every venue, also on snow. */
+.hud-btn {
+  display: grid; place-items: center; height: 2.6rem; min-width: 2.6rem; border-radius: 12px;
+  color: #fff; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  background: rgb(6 10 16 / .72); border: 1px solid rgb(255 255 255 / .42); box-shadow: 0 6px 20px -8px rgb(0 0 0 / .9);
+  transition: background .15s ease, transform .15s ease;
+}
+.hud-btn:hover { background: rgb(6 10 16 / .92); }
+.hud-btn:active { transform: scale(.95); }
+
 .kbd {
   display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem; padding: 0 .35rem;
   border-radius: 6px; border: 1px solid rgb(255 255 255 / .25); border-bottom-width: 3px;

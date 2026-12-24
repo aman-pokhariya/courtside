@@ -1,5 +1,75 @@
 # Changelog
 
+## 2.3.0 — Play against others (2026-12-25)
+
+Three new modes against the computer, new moves, much shorter loading, and real people in the stands. [HOW-THE-PLAYERS-WORK.md](HOW-THE-PLAYERS-WORK.md) explains the new technology in plain language.
+
+### Games against others
+1. **H-O-R-S-E.** Make a shot, and your opponent has to copy it from the same spot, or with the same layup. A missed copy costs a letter, and whoever has spelled HORSE loses. The last ten shots can't be used again, so one favourite shot isn't enough (`match/horse.js`).
+2. **1 on 1.** Half court, first to 11, 1 point inside the arc and 2 outside. If you steal the ball or catch your opponent's miss, you take it behind the arc before you may shoot (`match/duel.js`).
+3. **3 on 3.** The official 3x3 rules: first to 21 or ahead after 10 minutes, and 12 seconds to shoot. After a tie, whoever makes two more points first wins. There is a shorter game too, to 11 in 5 minutes. You always play whoever has the ball, and the computer plays your teammates (`match/threes.js`).
+4. **Fair teams.** You pick your legend and the captain of the other team. Everybody else is mixed so that both teams are about equally strong and have somebody tall. One team wears white, the other one a colour (`match/teams.js`).
+5. **Defence.** A defender in front of you makes the green zone of the shot meter smaller. When you defend, `Space` jumps to block a shot or catch a rebound, and `F` grabs at the ball. If you miss it, you're off balance for a moment (`play/defence.js`).
+6. **Passing.** `E` passes to the teammate with the thin ring, but an opponent in between can catch the ball. In defence, `Q` gives you the teammate closest to the ball. Marks at the edge of the picture show teammates you can't see (`play/moves/pass.js`, `ui/EdgeMarks.jsx`).
+7. **Easy, Medium and Hard.** The level decides how well your opponents shoot, how fast they react and run, and how often they steal and block. They also learn: a defender who has seen your fake a few times stops jumping at it (`match/brain.js`, `match/defender.js`).
+8. **On a phone,** the buttons change with the game: SHOOT, FAKE and BACK when you attack, JUMP and STEAL when you defend, PASS and SWAP in 3 on 3 (`ui/TouchControls.jsx`).
+
+### Moves
+9. **Five layups:** finger roll, floater, euro step, reverse and power layup. The way you run at the rim decides which one you get (`play/moves/layup.js`).
+10. **Fake and step-back.** `F` fakes a shot, and if you hold `Space`, you shoot right after it. `C` steps back, or to the side you steer to (`play/moves/fake.js`, `stepBack.js`).
+11. **Movements of real people.** Layups, dunks, blocks and the defensive slide are recordings from the free motion capture library of Carnegie Mellon University (see `scripts/motion/README.md`).
+12. **Shooting as soon as the ball arrives.** Pressing `Space` while the ball was still on its way to you used to do nothing. Now the shot starts when you catch it.
+
+### Loading
+13. **19 MB instead of 84 MB.** Pictures are saved as WebP or AVIF, a sky is two ordinary pictures instead of one huge file, and pictures that several courts use exist only once. The player file also had a body inside that nobody ever saw (2.6 MB, now 0.17 MB). `scripts/pictures/README.md` explains how it's done.
+14. **Files arrive while you're in the menus.** The court opens behind the mode menu and stays there for the next game, so starting, restarting and changing the mode hardly need any loading (`GameStage.jsx`, `loading/ahead.js`).
+15. **No throwaway court.** The game used to build a simple court first and replace it when the real one had arrived. That cost time and is gone.
+16. **A loading screen** with a picture of the court, and a "Try again" button if the connection breaks (`ui/StageCurtain.jsx`).
+
+    First visit with a simulated 30 Mbit/s connection, on Medium (the middle one of three tries):
+
+    | | Before | Now |
+    |---|---|---|
+    | Park, through the menus: wait after you start a game | 9.1 s | 1.1 s |
+    | Arena, through the menus: wait after you start a game | 7.6 s | 1.3 s |
+    | Arena, with a direct link | 10.8 s | 7.0 s |
+    | Park, with a direct link | 13.6 s | 8.5 s |
+    | Downloaded for one game in the park | 14.2 MB | 5.1 MB |
+
+### Screen
+17. **A small scoreboard in the corner** replaces the wide one in the middle that often covered the hoop. It also has your shooting numbers and, in the Three-Point Contest, a dot for every ball (`ui/ScorePanel.jsx`).
+18. **Clear buttons.** Camera, pause and Finish are dark with a light icon, so you see them on every court. The controls in the pause menu now show the buttons if you play on a phone (`ui/ControlsList.jsx`).
+
+### The crowd
+19. **Real 3D people instead of flat pictures** in the arena and the gym. There are 16 kinds of people: young and old, slim and heavy. They sit, lean forward, talk, clap, wave and put their hands on their heads. After a dunk, most of them jump up. About 3,600 people sit in the arena on Medium (`src/game/crowd/`).
+20. **They cost almost nothing.** Every movement is worked out once, and after that the graphics card only looks it up. The arena runs as fast as before, and the whole crowd is a 0.33 MB download.
+21. **Nobody hides the player.** People between the camera and your player become see-through.
+
+### Bugs found on the way
+22. **Old games stayed in memory.** After a game in the arena or the gym, the browser kept the complete 3D picture, because a few effects still held on to it. Browsers allow only about 16 of these at a time, so a long evening of games would have broken the picture. The new test `scripts/e2e/memory.mjs` checks every court for this.
+23. **Shoes sank into the floor** by a few centimetres in deep crouches, jumps and landings. Now the foot stays on the floor and the knee bends a little more (`court/footRig.js`).
+24. **Thick white bars in the rain, big white balls in the snow.** Drops and flakes right in front of the camera were drawn huge. They now fade out (`NeonVenue.jsx`, `SnowVenue.jsx`).
+25. **A wrong promise on the screen.** "On fire" said "bonus points on every make" in every mode, but only the Blitz gives them. In the other modes you get a bigger green zone, and that's what it says now.
+26. **"High" graphics were called "Recommended"** for everybody. The game chooses the right level for your PC by itself, so High now says "Fast PCs".
+27. **The white legend cards** (Iverson and Bird) were hard to read. They have a darker background behind the text now.
+
+### Files
+28. **New folders:** `src/game/play/` (players, ball and moves), `src/game/match/` (the rules of every kind of game, and the computer players), `src/game/crowd/`, `src/game/loading/`, `scripts/motion/`, `scripts/pictures/` and `scripts/humans/crowd/`.
+29. **Split up:** `GameScreen.jsx` and `court/PlayerAndShot.jsx` (1,000 lines) are now smaller files in `match/` and `play/`.
+30. **Removed, no longer used:** `graphics/Crowd.jsx`, `graphics/PlayerGrounding.jsx`, `characters/avatarMaterials.js`, `venues/shared/VenueEnvironment.jsx`, `venues/shared/VenueFallback.jsx`, `scripts/reference/` and the big original pictures.
+
+### Checked after the changes
+- 200 of 200 unit tests pass (107 before), and the finished build works.
+- Browser tests: `smoke.mjs` 32 of 32, `gameplay.mjs` 15 of 15, `versus.mjs` 47 of 47, `online.mjs` 11 of 11 and `memory.mjs` 10 of 10, with no errors in the console.
+- The computer played hundreds of 1 on 1 and 3 on 3 games against itself on every level. None of them got stuck.
+- Frame rate on a PC with integrated AMD graphics, Medium: 47 frames per second in the arena with 1 on 1, 48 with 3 on 3, and 55 in the gym with 3 on 3.
+
+### Good to know
+- 1 on 1 and 3 on 3 have no fouls and no free throws yet. 5 on 5 is planned.
+- High is for fast PCs: on the same PC the arena runs at about 25 frames per second.
+- In games against others, only your own player has the full cloth physics. The others wear simpler clothes that still swing (`characters/hemBones.js`). With the full physics for everybody, 3 on 3 ran at 21 frames per second. Now it's 56 on the same court.
+- All of this was tested in Microsoft Edge on one PC. Phones were only simulated.
+
 ## 2.2.1 — Playable online (2026-12-24)
 
 The game is online at [aman-pokhariya.github.io/courtside](https://aman-pokhariya.github.io/courtside/). It replaces the old portfolio page at that address.

@@ -2,25 +2,16 @@
 // celebrations. Their 3D bodies are tested in humans.test.js and body.test.js.
 // Runs in Node (no browser): `npm test`.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { Texture, Vector3 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Vector3 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { CELEBRATION_IDS, createCelebrationRig } from '../src/game/characters/celebrationRig.js';
-import { loadHumanFiles } from '../src/game/characters/dev/loadForNode.mjs';
+import { loadHumanFiles, loadModel } from '../src/game/characters/dev/loadForNode.mjs';
 import { getCharacter, getHeightScale, getOverall, getSpeedFactor, ROSTER } from '../src/game/characters/roster.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const STAT_KEYS = ['three', 'mid', 'inside', 'dunk', 'release', 'speed', 'handles'];
 const BUILD_KEYS = ['shoulders', 'torso', 'arms', 'legs', 'head'];
-
-const loader = new GLTFLoader();
-loader.register(() => ({ name: 'TEST_SKIP_IMAGES', loadTexture: () => Promise.resolve(new Texture()) }));
-async function loadPlayer() {
-  const bytes = await readFile(new URL('../public/models/player.glb', import.meta.url));
-  return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
-}
 
 test('roster: every legend has a unique id, name, number and valid stats', () => {
   assert.ok(ROSTER.length >= 8, 'at least 8 legends');
@@ -66,7 +57,7 @@ test('roster: colours are hex and every look matches the painted face', async ()
 });
 
 test('celebration rig: every celebration moves the hands and fades out cleanly', async () => {
-  const gltf = await loadPlayer();
+  const gltf = await loadModel('player.glb');
   const scene = clone(gltf.scene);
   scene.updateMatrixWorld(true);
   const rig = createCelebrationRig(scene);
@@ -92,7 +83,7 @@ test('celebration rig: every celebration moves the hands and fades out cleanly',
 });
 
 test('celebration rig works on a uniformly scaled actor (tall legends)', async () => {
-  const gltf = await loadPlayer();
+  const gltf = await loadModel('player.glb');
   const scene = clone(gltf.scene);
   scene.scale.setScalar(2.16 / 1.88);
   scene.updateMatrixWorld(true);

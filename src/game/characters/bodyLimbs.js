@@ -6,6 +6,7 @@
 // Each piece is a "tube": a stack of rings around a centre line. Ring angle
 // theta: 0 = outer side, PI/2 = front, PI = inner side, 3PI/2 = back.
 import * as THREE from 'three';
+import { createFinder } from './nearest.js';
 
 const TAU = Math.PI * 2;
 const { lerp } = THREE.MathUtils;
@@ -270,26 +271,22 @@ function closeRing(radii) {
   };
 }
 
-// Bone weights of the nearest body point (weight transfer), so a piece of
-// clothing bends exactly like the skin under it.
-export function nearestInfluences(points, geometry, target) {
-  let best = null;
-  let bestDistance = Infinity;
-  for (const point of points) {
-    const d = point.p.distanceToSquared(target);
-    if (d < bestDistance) {
-      bestDistance = d;
-      best = point;
-    }
-  }
-  if (!best) return [[0, 1]];
+// Finds the bone weights of the nearest body point (weight transfer), so a piece
+// of clothing bends exactly like the skin under it. points: sampleSurface()
+function createWeightFinder(points, geometry) {
+  const closest = createFinder(points.map(({ p }) => p));
   const { skinIndex, skinWeight } = geometry.attributes;
-  const out = [];
-  for (let k = 0; k < 4; k += 1) {
-    const w = skinWeight.getComponent(best.index, k);
-    if (w > 1e-4) out.push([skinIndex.getComponent(best.index, k), w]);
-  }
-  return out.length ? out : [[0, 1]];
+  return ({ x, y, z }) => {
+    const best = closest(x, y, z);
+    if (best < 0) return [[0, 1]];
+    const { index } = points[best];
+    const out = [];
+    for (let k = 0; k < 4; k += 1) {
+      const w = skinWeight.getComponent(index, k);
+      if (w > 1e-4) out.push([skinIndex.getComponent(index, k), w]);
+    }
+    return out.length ? out : [[0, 1]];
+  };
 }
 
 function distances(start, end, step) {
@@ -302,8 +299,9 @@ function distances(start, end, step) {
 // the bones. Sleeves, bands and socks are tubes a few millimetres outside of
 // it; the shorts use it to know how much room the thighs need.
 // joints: [hip, knee, ankle] or [shoulder, elbow, wrist] (Vector3), side: the
-// direction of ring angle 0, triangles: [[a, b, c], ...] (Vector3) of its skin.
-export function measureLimb({ joints, side: outward, triangles, step = 0.02, maxRadius = 0.16, fallback = 0.05, bins = 32 }) {
+// direction of ring angle 0, corners: x, y, z of all skin points in a row,
+// triangles: three point numbers for each triangle of this limb.
+export function measureLimb({ joints, side: outward, corners, triangles, step = 0.02, maxRadius = 0.16, fallback = 0.05, bins = 32 }) {
   const chain = createChain(joints);
   const upper = chain.lengths[1];
   const tangent = new THREE.Vector3();
@@ -317,6 +315,9 @@ export function measureLimb({ joints, side: outward, triangles, step = 0.02, max
   };
   const rel = new THREE.Vector3();
   const slice = () => {
+    const { x: cx, y: cy, z: cz } = centre;
+    const { x: tx, y: ty, z: tz } = tangent;
+    const above = (i) => (corners[i * 3] - cx) * tx + (corners[i * 3 + 1] - cy) * ty + (corners[i * 3 + 2] - cz) * tz;
     const radii = new Array(bins).fill(0);
     let hits = 0;
     const add = (x, z) => {
@@ -326,9 +327,13 @@ export function measureLimb({ joints, side: outward, triangles, step = 0.02, max
       radii[bin] = Math.max(radii[bin], r);
       hits += 1;
     };
-    for (const triangle of triangles) {
-      const at = triangle.map((p) => rel.subVectors(p, centre).dot(tangent));
-      if ((at[0] > 0) === (at[1] > 0) && (at[1] > 0) === (at[2] > 0)) continue;
+    for (let n = 0; n < triangles.length; n += 3) {
+      const a = above(triangles[n]);
+      const b = above(triangles[n + 1]);
+      const c = above(triangles[n + 2]);
+      if (a > 0 === b > 0 && b > 0 === c > 0) continue;
+      const at = [a, b, c];
+      const triangle = [0, 1, 2].map((k) => new THREE.Vector3().fromArray(corners, triangles[n + k] * 3));
       const cut = [];
       for (let e = 0; e < 3; e += 1) {
         const f = (e + 1) % 3;
@@ -388,10 +393,11 @@ export function measureLimb({ joints, side: outward, triangles, step = 0.02, max
 // (0..1 along the tube, metres from its start) -> metres; weights: the body's geometry.
 export function buildLimbTube({ limb, points, weights, from, to, extra = 0.003, segments = 24, step = 0.014 }) {
   const list = distances(from, to, step);
+  const weightsAt = createWeightFinder(points, weights);
   const rings = list.map((d, r) => {
     const f = list.length > 1 ? r / (list.length - 1) : 0;
     const ring = limb.ringAt(d, segments, typeof extra === 'function' ? extra(f, d - from) : extra);
-    return { points: ring, influences: ring.map((p) => nearestInfluences(points, weights, p)), v: f };
+    return { points: ring, influences: ring.map(weightsAt), v: f };
   });
   return buildRingGeometry(rings, { uv: (r, c, columns) => [c / (columns - 1), rings[r].v], seam: true });
 }
@@ -402,7 +408,8 @@ export function buildLimbTube({ limb, points, weights, from, to, extra = 0.003, 
 // opens into its own loose leg tube. u: left leg 0..0.5, right leg 0.5..1
 // (0 = back centre, 0.125 = outer side, 0.25 = front centre, 0.25..0.5 inner).
 // v: 0 at the waistband top, 1 at the hem.
-export function buildShortsGeometry({
+// Takes about 20 ms, so it is made in steps (steps.js).
+export function* shortsSteps({
   legs, // { left: shape, right: shape }
   bones, // { hips, spine, leftUpLeg, rightUpLeg }
   waistY,
@@ -428,29 +435,33 @@ export function buildShortsGeometry({
   addLevels(crotchY + 0.06, crotchY - 0.08, 0.015);
   addLevels(crotchY - 0.08, hemY, 0.028);
 
-  const halves = [
+  // How far out (from the waist centre, at angle phi) either thigh reaches at
+  // every level, so the shorts always cover the legs.
+  const reach = new Map();
+  for (const y of levels) {
+    const radii = new Array(32).fill(0);
+    for (const leg of [legs.left, legs.right]) {
+      const hip = leg.chain.position(0, new THREE.Vector3());
+      const knee = leg.chain.position(leg.thighLength, new THREE.Vector3());
+      const along = THREE.MathUtils.clamp(((hip.y - y) / (hip.y - knee.y)) * leg.thighLength, 0, leg.thighLength);
+      for (const p of leg.ringAt(along, 48, 0)) {
+        const bin = Math.floor(((Math.atan2(p.z - waistCentreZ, p.x) + TAU) / TAU) * 32) % 32;
+        radii[bin] = Math.max(radii[bin], Math.hypot(p.x, p.z - waistCentreZ));
+      }
+    }
+    reach.set(y, closeRing(radii));
+    yield;
+  }
+
+  const halves = [];
+  for (const { sign, shape, upLeg, u0 } of [
     { sign: 1, shape: legs.left, upLeg: bones.leftUpLeg, u0: 0 },
     { sign: -1, shape: legs.right, upLeg: bones.rightUpLeg, u0: 0.5 },
-  ].map(({ sign, shape, upLeg, u0 }) => {
+  ]) {
     const hipJoint = shape.chain.position(0, new THREE.Vector3());
     const kneeJoint = shape.chain.position(shape.thighLength, new THREE.Vector3());
     const thighCentreAt = (y) => hipJoint.clone().lerp(kneeJoint, (hipJoint.y - y) / (hipJoint.y - kneeJoint.y));
     const frontR = (blend) => THREE.MathUtils.lerp(waistRadius(Math.PI / 2), hipRadius(Math.PI / 2), blend);
-    // How far out (from the waist centre, at angle phi) either thigh reaches
-    // at height y, so the shorts always cover the legs.
-    const reachAt = (y) => {
-      const radii = new Array(32).fill(0);
-      for (const leg of [legs.left, legs.right]) {
-        const hip = leg.chain.position(0, new THREE.Vector3());
-        const knee = leg.chain.position(leg.thighLength, new THREE.Vector3());
-        const along = THREE.MathUtils.clamp(((hip.y - y) / (hip.y - knee.y)) * leg.thighLength, 0, leg.thighLength);
-        for (const p of leg.ringAt(along, 48, 0)) {
-          const bin = Math.floor(((Math.atan2(p.z - waistCentreZ, p.x) + TAU) / TAU) * 32) % 32;
-          radii[bin] = Math.max(radii[bin], Math.hypot(p.x, p.z - waistCentreZ));
-        }
-      }
-      return closeRing(radii);
-    };
     const backR = (blend) => THREE.MathUtils.lerp(waistRadius(-Math.PI / 2), hipRadius(-Math.PI / 2), blend);
 
     const rings = levels.map((y) => {
@@ -463,7 +474,7 @@ export function buildShortsGeometry({
       const lip = smoothstep(waistTop, lipTop, y);
       const legCentre = thighCentreAt(y);
       const along = Math.min(Math.max(0, legCentre.distanceTo(hipJoint)), shape.thighLength);
-      const thighReach = reachAt(y);
+      const thighReach = reach.get(y);
       const drop = smoothstep(crotchY, hemY, y);
       // Each leg of the shorts: the thigh's own outline, half rounded off, plus
       // the slack. Loose fabric hangs, so it hardly narrows toward the knee.
@@ -520,8 +531,10 @@ export function buildShortsGeometry({
       for (let i = 0; i <= innerSegments; i += 1) points.push(point(Math.PI / 2 + (Math.PI * i) / innerSegments, i > 0 && i < innerSegments));
       return { points, influences: points.map(influencesFor), y, open, sign };
     });
-    return buildShortsHalf(rings, outerSegments, innerSegments, u0, lipTop, hemY);
-  });
+    yield;
+    halves.push(buildShortsHalf(rings, outerSegments, innerSegments, u0, lipTop, hemY));
+    yield;
+  }
 
   return mergeHalves(halves);
 }

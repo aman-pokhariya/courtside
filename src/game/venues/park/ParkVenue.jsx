@@ -2,13 +2,12 @@
 // acrylic over real asphalt, a galvanised chain-link fence, big leafy trees
 // painted from photographed leaves, grass, benches, lamps, a fountain and a
 // playground in the distance, under a real meadow sky (Poly Haven, CC0).
-import { useTexture } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { publicUrl } from '../../publicUrl.js';
+import { pictureCanvas, usePictures } from '../../loading/pictures.js';
+import Sky from '../../loading/Sky.jsx';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
-import VenueEnvironment from '../shared/VenueEnvironment.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 import {
   buildBroadleafTree,
@@ -25,7 +24,6 @@ import {
   withOccluderFade,
 } from './natureKit.js';
 
-const BASE = publicUrl('venues/park/');
 // Sun position measured from the HDRI (so shadows match the sky).
 const SUN_DIR = [0.7195, 0.4538, 0.5258];
 const SLAB = { x: 16.4, z: 26.6 };
@@ -55,7 +53,7 @@ function makeCourtSurfaceTexture() {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   const r = rng(21);
   const px = (x) => (x + SLAB.x) * ppm;
   const pz = (z) => (z + SLAB.z) * ppm;
@@ -292,11 +290,14 @@ const TREE_SPOTS = (() => {
 
 function Trees({ textures }) {
   const variants = useMemo(() => [buildBroadleafTree(3), buildBroadleafTree(11), buildBroadleafTree(29)], []);
-  const leafTextures = useMemo(() => [
-    makeLeafClusterTexture(textures.leaves.image, textures.leavesAlpha.image, LEAF_CELLS, { seed: 4, hue: 0, brightness: 1 }),
-    makeLeafClusterTexture(textures.leaves.image, textures.leavesAlpha.image, LEAF_CELLS, { seed: 8, hue: 10, brightness: 0.92 }),
-    makeLeafClusterTexture(textures.leaves.image, textures.leavesAlpha.image, LEAF_CELLS, { seed: 15, hue: -8, brightness: 1.05 }),
-  ], [textures]);
+  const leafTextures = useMemo(() => {
+    const pictures = [pictureCanvas(textures.leaves), pictureCanvas(textures.leavesAlpha), LEAF_CELLS];
+    return [
+      makeLeafClusterTexture(...pictures, { seed: 4, hue: 0, brightness: 1 }),
+      makeLeafClusterTexture(...pictures, { seed: 8, hue: 10, brightness: 0.92 }),
+      makeLeafClusterTexture(...pictures, { seed: 15, hue: -8, brightness: 1.05 }),
+    ];
+  }, [textures]);
   const bark = useMemo(() => withOccluderFade(new THREE.MeshStandardMaterial({
     map: tiled(textures.bark, 1, 3, { srgb: true }),
     roughness: 0.95,
@@ -566,19 +567,19 @@ function Furniture({ textures }) {
 }
 
 export default function ParkVenue({ quality, northNetPulseRef, southNetPulseRef }) {
-  const textures = useTexture({
-    grass: `${BASE}grass_diff_1k.jpg`,
-    asphaltDiff: `${BASE}asphalt_diff_1k.jpg`,
-    asphaltNor: `${BASE}asphalt_nor_gl_1k.jpg`,
-    asphaltRough: `${BASE}asphalt_rough_1k.jpg`,
-    bark: `${BASE}bark_diff_1k.jpg`,
-    leaves: `${BASE}leaves_diff_1k.jpg`,
-    leavesAlpha: `${BASE}leaves_alpha_1k.jpg`,
+  const textures = usePictures({
+    grass: 'park/grass_diff',
+    asphaltDiff: 'shared/asphalt_diff',
+    asphaltNor: 'shared/asphalt_nor',
+    asphaltRough: 'shared/asphalt_rough',
+    bark: 'shared/bark_diff',
+    leaves: 'park/leaves_diff',
+    leavesAlpha: 'park/leaves_alpha',
   });
   return (
     <group>
       <fog attach="fog" args={['#a3b6c2', 70, 380]} />
-      <VenueEnvironment files={`${BASE}meadow_2_2k.hdr`} background environmentIntensity={0.95} backgroundIntensity={1} />
+      <Sky picture="park/sky" light={0.95} />
       <VenueSun quality={quality} direction={SUN_DIR} intensity={2.7} color="#ffeed8" />
       <OccluderFadeDriver />
       <Lawn textures={textures} />

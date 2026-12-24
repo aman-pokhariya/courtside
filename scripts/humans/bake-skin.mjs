@@ -14,7 +14,7 @@ import { around, browPoint, facialHair, hairlineAt, scalp } from './faceZones.mj
 import { HEAD_UV, neutralHead, rasterise, vertexNormals } from './headMap.mjs';
 import { bleed, blur, cut, readPng, toLinear, toSrgb, writePictures } from './images.mjs';
 import { LOOKS } from './legends.mjs';
-import { parsePack } from '../../src/game/characters/human/humanAssets.js';
+import { parsePack } from '../../src/game/loading/pack.js';
 import { loadBase, loadRig, loadTarget } from './makehuman.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');

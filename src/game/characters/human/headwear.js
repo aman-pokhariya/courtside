@@ -32,7 +32,7 @@ function terryTexture() {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const image = ctx.createImageData(size, size);
   const h = new Float32Array(size * size);
   for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {

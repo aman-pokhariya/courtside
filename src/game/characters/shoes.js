@@ -1,71 +1,24 @@
-// The sneakers are the one thing still taken from the original avatar file:
-// its shoe triangles are cut out, and repainted in the legend's colours. The
-// stripe, heel, midsole and sole are placed by where each texel sits on the
-// shoe (metres, sole at y = 0, toes toward +z), so they line up on both feet.
+// The sneakers come from the avatar file (scripts/humans/slim-avatar.mjs) and
+// are repainted in the legend's colours. The stripe, heel, midsole and sole are
+// placed by where each texel sits on the shoe (metres, sole at y = 0, toes
+// toward +z), so they line up on both feet.
 import * as THREE from 'three';
 import { smoothstep } from './lookMath.js';
 
-const WINDOW = { x: 0.5, y: 0.25, size: 0.5 }; // where the shoes live in the avatar's texture
 const SIZE = 512;
-
-// A new geometry with only the shoes; its UVs fill the whole 0..1 square.
-export function takeShoes(geometry) {
-  const uv = geometry.attributes.uv;
-  const isShoe = (i) => {
-    const [u, v] = [uv.getX(i), uv.getY(i)];
-    return u >= WINDOW.x && v >= WINDOW.y && v < WINDOW.y + WINDOW.size;
-  };
-  const source = geometry.index.array;
-  const ids = new Map();
-  const index = [];
-  for (let t = 0; t < source.length; t += 3) {
-    if (!isShoe(source[t]) || !isShoe(source[t + 1]) || !isShoe(source[t + 2])) continue;
-    for (let k = 0; k < 3; k += 1) {
-      const v = source[t + k];
-      if (!ids.has(v)) ids.set(v, ids.size);
-      index.push(ids.get(v));
-    }
-  }
-  const order = [...ids.keys()];
-  const result = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) {
-    const attribute = geometry.attributes[name];
-    if (!attribute) continue;
-    const size = attribute.itemSize;
-    const array = new attribute.array.constructor(order.length * size);
-    order.forEach((v, i) => { for (let k = 0; k < size; k += 1) array[i * size + k] = attribute.array[v * size + k]; });
-    result.setAttribute(name, new THREE.BufferAttribute(array, size, attribute.normalized));
-  }
-  const at = result.attributes.uv;
-  for (let i = 0; i < at.count; i += 1) at.setXY(i, (at.getX(i) - WINDOW.x) / WINDOW.size, (at.getY(i) - WINDOW.y) / WINDOW.size);
-  result.setIndex(index);
-  result.computeBoundingSphere();
-  return result;
-}
-
-function readWindow(image) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const [w, h] = [image.width, image.height];
-  ctx.drawImage(image, WINDOW.x * w, WINDOW.y * h, WINDOW.size * w, WINDOW.size * h, 0, 0, SIZE, SIZE);
-  return { canvas, ctx };
-}
 
 const rgb = (hex) => {
   const n = Number.parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
-// Repaints the shoes. baseImage: the avatar's texture, used for its shading.
-export function createShoePrint(geometry, character, baseImage, normalImage) {
-  if (typeof document === 'undefined' || !baseImage) return null;
-  const { canvas, ctx } = readWindow(baseImage);
-  const picture = ctx.getImageData(0, 0, SIZE, SIZE);
-  const { data } = picture;
-  const main = rgb(character.kit.shoes);
-  const accent = rgb(character.kit.shoeAccent);
-  const rubber = main[0] + main[1] + main[2] < 120 ? [26, 26, 28] : main.map((v) => v * 0.55);
+// Which part of the shoe a texel belongs to: 4 numbers (0..255) each for the
+// shading, the stripe and heel, the foam midsole and the rubber sole. All
+// legends wear the same shoes, so this is worked out only once.
+let plan = null;
+function planShoe(geometry, data) {
+  if (plan?.geometry === geometry) return plan.parts;
+  const parts = new Uint8ClampedArray(SIZE * SIZE * 4);
   const { position, normal, uv } = geometry.attributes;
   const index = geometry.index.array;
   const done = new Uint8Array(SIZE * SIZE);
@@ -100,24 +53,45 @@ export function createShoePrint(geometry, character, baseImage, normalImage) {
         const low = 0.04 + (zf - 0.1) * 0.22;
         const stripe = smoothstep(0.45, 0.65, Math.abs(nx)) * smoothstep(low - 0.002, low + 0.004, py) * smoothstep(low + 0.03, low + 0.024, py)
           * smoothstep(0.08, 0.1, zf) * smoothstep(0.27, 0.24, zf);
-        const mark = Math.max(heel, stripe) * (1 - foam) * (1 - sole);
-        for (let n = 0; n < 3; n += 1) {
-          let v = main[n] + (accent[n] - main[n]) * mark;
-          v += (238 - v) * foam;
-          v += (rubber[n] - v) * sole;
-          data[i + n] = v * shade;
-        }
-        data[i + 3] = 255;
+        parts[i] = shade * 230;
+        parts[i + 1] = Math.max(heel, stripe) * (1 - foam) * (1 - sole) * 255;
+        parts[i + 2] = foam * 255;
+        parts[i + 3] = sole * 255;
       }
     }
   }
+  plan = { geometry, parts };
+  return parts;
+}
+
+// The picture of one legend's sneakers. baseImage: the plain ones, for their shading.
+export function createShoePrint(geometry, character, baseImage) {
+  if (typeof document === 'undefined' || !baseImage) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(baseImage, 0, 0, SIZE, SIZE);
+  const picture = ctx.getImageData(0, 0, SIZE, SIZE);
+  const { data } = picture;
+  const parts = planShoe(geometry, data);
+  const main = rgb(character.kit.shoes);
+  const accent = rgb(character.kit.shoeAccent);
+  const rubber = main[0] + main[1] + main[2] < 120 ? [26, 26, 28] : main.map((v) => v * 0.55);
+  for (let i = 0; i < data.length; i += 4) {
+    if (!parts[i]) continue; // not on the shoe
+    const shade = parts[i] / 230;
+    for (let n = 0; n < 3; n += 1) {
+      let v = main[n] + (accent[n] - main[n]) * (parts[i + 1] / 255);
+      v += (238 - v) * (parts[i + 2] / 255);
+      v += (rubber[n] - v) * (parts[i + 3] / 255);
+      data[i + n] = v * shade;
+    }
+    data[i + 3] = 255;
+  }
   ctx.putImageData(picture, 0, 0);
-  const texture = (element, srgb) => {
-    const result = new THREE.CanvasTexture(element);
-    result.flipY = false;
-    result.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    result.anisotropy = 8;
-    return result;
-  };
-  return { map: texture(canvas, true), normalMap: normalImage ? texture(readWindow(normalImage).canvas, false) : null };
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.flipY = false;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
 }

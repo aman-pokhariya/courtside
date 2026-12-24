@@ -42,7 +42,7 @@ function frameRotation(mainFrom, sideFrom, mainTo, sideTo) {
 
 // bones: the legend's bones in their rest pose (matrixWorld up to date).
 // boneInverses: the avatar file's own inverse bind matrices, same order.
-export function fitHumanSkeleton({ bones, boneInverses, shape, profile }) {
+export function fitHumanSkeleton({ bones, boneInverses, shape, profile, hems = null }) {
   const index = new Map(bones.map((bone, i) => [bone.name, i]));
   const joints = shape.meta.joints;
   const h = (name) => vec(joints[name]?.[0] ?? joints[name.replace(/4$/, '3')][1]); // MakeHuman joint
@@ -128,14 +128,20 @@ export function fitHumanSkeleton({ bones, boneInverses, shape, profile }) {
     for (let up = bone.parent; !place && up; up = up.parent) place = world.get(up.name); // toes follow the foot, and so on
     return place ? inverse.multiply(place) : inverse;
   });
-  return { skeleton: new THREE.Skeleton(bones, inverses), place: world, headInverse: inverses[index.get('Head')] };
+  const skeleton = hems ? new THREE.Skeleton([...bones, ...hems.bones], [...inverses, ...hems.inversesOf(inverses)]) : new THREE.Skeleton(bones, inverses);
+  return { skeleton, place: world, headInverse: inverses[index.get('Head')] };
+}
+
+// Whole numbers as decimals: the files store them small. (Ten times faster than
+// Float32Array.from with a function.)
+export function scaled(numbers, k) {
+  const out = new Float32Array(numbers.length);
+  for (let i = 0; i < numbers.length; i += 1) out[i] = numbers[i] * k;
+  return out;
 }
 
 // All of the legend's body points, in metres (MakeHuman space).
-export function humanPoints({ base, shape }) {
-  const k = base.meta.range / 32767;
-  return Float32Array.from(shape.arrays.points, (v) => v * k);
-}
+export const humanPoints = ({ base, shape }) => scaled(shape.arrays.points, base.meta.range / 32767);
 
 // Smooth normals for the shared points, from the faces of one or more parts.
 export function pointNormals(points, base, partNames) {
@@ -187,7 +193,7 @@ export function humanGeometry(base, points, normals, name) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(base.arrays[`${name}.uv`], (v) => v / 65535), 2));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(scaled(base.arrays[`${name}.uv`], 1 / 65535), 2));
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(base.arrays[`${name}.bones`], 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(base.arrays[`${name}.weights`], 4, true));
   geometry.setIndex(new THREE.BufferAttribute(base.arrays[`${name}.index`], 1));

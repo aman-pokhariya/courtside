@@ -81,6 +81,14 @@ export function findWeldGroups(rest, tolerance = DEFAULTS.weldTolerance, panel =
   const n = rest.length / 3;
   const cells = new Map();
   const cell = (v) => Math.floor(v / tolerance);
+  // One number for each little cube of space, counted from the lowest corner.
+  const low = [0, 1, 2].map((axis) => {
+    let min = Infinity;
+    for (let i = axis; i < rest.length; i += 3) if (rest[i] < min) min = rest[i];
+    return cell(min) - 1;
+  });
+  const PER_SIDE = 131072;
+  const keyOf = (cx, cy, cz) => ((cx - low[0]) * PER_SIDE + cy - low[1]) * PER_SIDE + cz - low[2];
   const groups = [];
   const groupOf = new Int32Array(n).fill(-1);
   for (let i = 0; i < n; i += 1) {
@@ -94,7 +102,7 @@ export function findWeldGroups(rest, tolerance = DEFAULTS.weldTolerance, panel =
     for (let dx = -1; dx <= 1 && found < 0; dx += 1) {
       for (let dy = -1; dy <= 1 && found < 0; dy += 1) {
         for (let dz = -1; dz <= 1 && found < 0; dz += 1) {
-          const list = cells.get(`${cx + dx},${cy + dy},${cz + dz}`);
+          const list = cells.get(keyOf(cx + dx, cy + dy, cz + dz));
           if (!list) continue;
           for (const j of list) {
             if (panel && panel[j] !== panel[i]) continue;
@@ -106,7 +114,7 @@ export function findWeldGroups(rest, tolerance = DEFAULTS.weldTolerance, panel =
         }
       }
     }
-    const k = `${cx},${cy},${cz}`;
+    const k = keyOf(cx, cy, cz);
     if (!cells.has(k)) cells.set(k, []);
     cells.get(k).push(i);
     if (found >= 0) {

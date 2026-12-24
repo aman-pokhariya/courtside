@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { CAMERA_EYE_MAX, CAMERA_EYE_MIN, CAMERA_PITCH_LIMIT, CAMERA_ROOM_HALF_WIDTH, CAMERA_ROOM_HALF_LENGTH, clampCameraPitch, getOrbitPose } from '../src/game/court/courtCamera.js';
+import { besidePicture } from '../src/game/play/FollowCamera.js';
 
 test('camera can look directly up and down without entering the floor or roof', () => {
   const eye = new Vector3(), target = new Vector3(), camera = new PerspectiveCamera();
@@ -46,4 +47,20 @@ test('zoomed orbit at the court perimeter stays inside auditorium walls without 
       assert.ok(Math.abs(direction.z + Math.cos(yaw) * Math.cos(-0.1)) < 1e-9);
     }
   }
+});
+
+test('teammates outside the picture get a mark on the right side of the screen', () => {
+  const camera = new PerspectiveCamera(62, 390 / 844, 0.1, 220); // a phone held upright
+  camera.position.set(0, 5, 2);
+  camera.lookAt(0, 1.4, -8);
+  camera.updateMatrixWorld();
+  assert.equal(besidePicture(camera, { x: 0, z: -9 }), null);
+  assert.equal(besidePicture(camera, { x: 1, z: -12 }), null);
+  const left = besidePicture(camera, { x: -7.3, z: -12.4 });
+  const right = besidePicture(camera, { x: 7.3, z: -12.4 });
+  assert.deepEqual([left.side, right.side], [-1, 1]);
+  assert.ok(left.down > 0.2 && left.down < 0.6, `${left.down}`);
+  // Behind the camera, still on the correct side.
+  assert.equal(besidePicture(camera, { x: -2, z: 6 }).side, -1);
+  assert.equal(besidePicture(camera, { x: 2, z: 6 }).side, 1);
 });

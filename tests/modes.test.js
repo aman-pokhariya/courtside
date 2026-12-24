@@ -18,7 +18,6 @@ import {
   isClutch,
   MODES,
   RACK_RADIUS,
-  SPOT_RADIUS,
   startMode,
   THREE_POINT_RACKS,
   tickMode,
@@ -49,9 +48,10 @@ function play(state, shots, character = curry) {
 test('every mode is listed once with the fields the menus need', () => {
   const ids = MODES.map((mode) => mode.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const id of ['shootaround', 'blitz', 'three-point', 'around-world']) assert.ok(ids.includes(id), id);
+  for (const id of ['shootaround', 'blitz', 'three-point', 'around-world', 'horse']) assert.ok(ids.includes(id), id);
   for (const mode of MODES) {
-    for (const key of ['name', 'tagline', 'description', 'unit', 'accent', 'icon']) assert.ok(mode[key], `${mode.id}.${key}`);
+    for (const key of ['name', 'tagline', 'description', 'accent', 'icon']) assert.ok(mode[key], `${mode.id}.${key}`);
+    assert.ok(mode.versus || mode.unit, `${mode.id} counts something`); // against others: games won
     assert.ok(Array.isArray(mode.rules) && mode.rules.length > 0, `${mode.id}.rules`);
   }
   assert.equal(getMode('nope').id, 'shootaround', 'unknown ids fall back to shootaround');

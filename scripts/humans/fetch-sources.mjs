@@ -1,11 +1,12 @@
-// Downloads the MakeHuman files the bodies are made from (about 21 MB, all
+// Downloads the MakeHuman files the players and the crowd are made from (all
 // CC0 = free to use for anything):
 //   node scripts/humans/fetch-sources.mjs <new empty folder>
 // Afterwards the folder has data/ (base mesh, shape targets, bones, weights)
-// and skins/ (four skin photos).
+// and skins/ (skin photos).
 import fs from 'node:fs';
 import path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
+import { KINDS, bodyRecipe } from './crowd/kinds.mjs';
 import { NEUTRAL } from './headMap.mjs';
 import { LEGENDS } from './legends.mjs';
 
@@ -14,7 +15,7 @@ if (!out) throw new Error('usage: node scripts/humans/fetch-sources.mjs <new emp
 const MAKEHUMAN = 'https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/';
 const MPFB = 'https://raw.githubusercontent.com/makehumancommunity/mpfb2/master/src/mpfb/data/';
 const SKINS = 'https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip';
-const PHOTOS = ['young_darkskinned_male_diffuse', 'middleage_darkskinned_male_diffuse', 'young_lightskinned_male_diffuse2', 'middleage_lightskinned_male_diffuse'];
+const PHOTOS = new Set(['young_darkskinned_male_diffuse', 'middleage_darkskinned_male_diffuse', 'young_lightskinned_male_diffuse2', 'middleage_lightskinned_male_diffuse', ...KINDS.map(({ photo }) => photo)]);
 
 async function get(url, headers = {}) {
   for (let attempt = 1; ; attempt += 1) {
@@ -35,7 +36,7 @@ function save(name, bytes) {
 
 // ---- mesh, bones, weights and every shape target the recipes mention --------
 const targets = new Set(Object.keys(NEUTRAL));
-for (const recipe of Object.values(LEGENDS)) for (const name of Object.keys(recipe)) targets.add(name);
+for (const recipe of [...Object.values(LEGENDS), ...KINDS.map(bodyRecipe)]) for (const name of Object.keys(recipe)) targets.add(name);
 for (const name of ['ears/l-ear-trans-up', 'mouth/mouth-lowerlip-volume-incr', 'mouth/mouth-upperlip-volume-incr']) targets.add(name); // used as maps
 for (const race of ['african', 'caucasian']) {
   for (const name of ['eye-left-closure', 'eye-right-closure', 'mouth-corner-puller', 'eyebrows-left-down', 'eyebrows-right-down']) targets.add(`expression/units/${race}/${name}`);
@@ -55,7 +56,7 @@ await Promise.all(Array.from({ length: 8 }, async () => {
 }));
 console.log(`${files.length} mesh and shape files`);
 
-// ---- the skin photos: only those four files out of the big zip ----------------
+// ---- the skin photos: only these few files out of the big zip -----------------
 const range = (from, to) => get(SKINS, { Range: `bytes=${from}-${to}` });
 const size = Number((await fetch(SKINS, { method: 'HEAD', headers: { 'User-Agent': 'asset-check' } })).headers.get('content-length'));
 const tail = await range(size - 65558, size - 1);
@@ -64,7 +65,7 @@ const listing = await range(tail.readUInt32LE(end + 16), tail.readUInt32LE(end +
 for (let at = 0; at < listing.length && listing.readUInt32LE(at) === 0x02014b50;) {
   const [nameLength, extra, comment] = [28, 30, 32].map((o) => listing.readUInt16LE(at + o));
   const name = path.posix.basename(listing.toString('utf8', at + 46, at + 46 + nameLength), '.png');
-  if (PHOTOS.includes(name)) {
+  if (PHOTOS.has(name)) {
     const packed = listing.readUInt32LE(at + 20);
     const start = listing.readUInt32LE(at + 42);
     const entry = await range(start, start + 30 + nameLength + 1024 + packed);

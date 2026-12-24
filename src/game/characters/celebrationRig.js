@@ -1,4 +1,4 @@
-// Signature celebrations and the dunk knee tuck. Runs AFTER the animation
+// Signature celebrations. Runs AFTER the animation
 // mixer and the dribble/shot rigs, and bends the same bones a little further.
 //
 // Each celebration is described with hand targets in the player's own space
@@ -94,14 +94,7 @@ export function createCelebrationRig(scene) {
       thumb: [1, 2].map((joint) => bone(`${side}HandThumb${joint}`)).filter(Boolean),
     };
   }
-  const legs = ['Left', 'Right'].map((side) => {
-    const thigh = bone(`${side}UpLeg`);
-    const shin = bone(`${side}Leg`);
-    const foot = bone(`${side}Foot`);
-    return thigh && shin && foot ? { side, thigh, shin, foot, reach: createLimbReach(thigh, shin, foot) } : null;
-  }).filter(Boolean);
-
-  const touched = [spine, neck, ...Object.values(arms).flatMap((arm) => [arm.shoulder, arm.upper, arm.lower, arm.hand, ...arm.fingers.map((f) => f.bone), ...arm.thumb]), ...legs.flatMap((leg) => [leg.thigh, leg.shin, leg.foot])]
+  const touched = [spine, neck, ...Object.values(arms).flatMap((arm) => [arm.shoulder, arm.upper, arm.lower, arm.hand, ...arm.fingers.map((f) => f.bone), ...arm.thumb])]
     .filter(Boolean)
     .map((joint) => ({ joint, base: new Quaternion() }));
   let posed = false;
@@ -111,9 +104,6 @@ export function createCelebrationRig(scene) {
   const euler = new Euler();
   const target = new Vector3();
   const pole = new Vector3();
-  const hipPosition = new Vector3();
-  const footRotation = new Quaternion();
-  const parentRotation = new Quaternion();
 
   function turn(joint, [x, y, z], weight) {
     if (!joint) return;
@@ -144,49 +134,30 @@ export function createCelebrationRig(scene) {
     },
     apply(actor, motion) {
       const celebration = motion.celebration;
-      const dunk = motion.dunk;
       const weight = celebration?.active && POSES[celebration.id] ? envelope(celebration.time) : 0;
-      const tuck = dunk?.active ? Math.sin(Math.PI * MathUtils.clamp(dunk.t, 0, 1)) : 0;
-      if (weight < 1e-3 && tuck < 1e-3) return;
+      if (weight < 1e-3) return;
       for (const entry of touched) entry.base.copy(entry.joint.quaternion);
       posed = true;
       actor.getWorldQuaternion(actorRotation);
 
-      if (weight >= 1e-3) {
-        const pose = POSES[celebration.id](celebration.time);
-        if (pose.spine) turn(spine, pose.spine, weight);
-        if (pose.neck) turn(neck, pose.neck, weight);
-        if (pose.shoulders) {
-          // Shoulder bones point outward along their +Y; rotating about the
-          // forward axis lifts (or drops) the whole arm.
-          turn(arms.Right.shoulder, [0, 0, -pose.shoulders], weight);
-          turn(arms.Left.shoulder, [0, 0, pose.shoulders], weight);
-        }
-        for (const side of ['Right', 'Left']) {
-          const arm = arms[side];
-          const spec = pose[side.toLowerCase()];
-          if (spec) {
-            actor.localToWorld(target.set(...spec.target));
-            pole.set(...spec.pole).applyQuaternion(actorRotation);
-            arm.reach(target, pole, weight);
-          }
-          if (pose.fingers && (spec || pose.fingers === 'fist')) curl(arm, pose.fingers, weight);
-        }
+      const pose = POSES[celebration.id](celebration.time);
+      if (pose.spine) turn(spine, pose.spine, weight);
+      if (pose.neck) turn(neck, pose.neck, weight);
+      if (pose.shoulders) {
+        // Shoulder bones point outward along their +Y; rotating about the
+        // forward axis lifts (or drops) the whole arm.
+        turn(arms.Right.shoulder, [0, 0, -pose.shoulders], weight);
+        turn(arms.Left.shoulder, [0, 0, pose.shoulders], weight);
       }
-
-      if (tuck >= 1e-3) {
-        // Pull the feet up and back under the body while in the air.
-        for (const leg of legs) {
-          const sign = leg.side === 'Left' ? 1 : -1;
-          leg.foot.getWorldQuaternion(footRotation);
-          leg.thigh.getWorldPosition(hipPosition);
-          actor.localToWorld(target.set(sign * 0.13, 0.42, -0.12));
-          // keep the hip-to-foot distance reachable even if the hips moved
-          pole.set(sign * 0.15, 0, 1).applyQuaternion(actorRotation);
-          leg.reach(target, pole, tuck * 0.85);
-          leg.shin.getWorldQuaternion(parentRotation).invert();
-          leg.foot.quaternion.slerp(parentRotation.multiply(footRotation), 0.6 * tuck);
+      for (const side of ['Right', 'Left']) {
+        const arm = arms[side];
+        const spec = pose[side.toLowerCase()];
+        if (spec) {
+          actor.localToWorld(target.set(...spec.target));
+          pole.set(...spec.pole).applyQuaternion(actorRotation);
+          arm.reach(target, pole, weight);
         }
+        if (pose.fingers && (spec || pose.fingers === 'fist')) curl(arm, pose.fingers, weight);
       }
     },
   };

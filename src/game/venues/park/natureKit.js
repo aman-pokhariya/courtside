@@ -125,7 +125,7 @@ function leafAtlas(diffImage, alphaImage) {
 export function makeLeafClusterTexture(diffImage, alphaImage, cells, { size = 512, count = 95, seed = 3, hue = 0, brightness = 1 } = {}) {
   const atlas = leafAtlas(diffImage, alphaImage);
   const out = canvas(size, size);
-  const ctx = out.getContext('2d');
+  const ctx = out.getContext('2d', { willReadFrequently: true });
   const r = rng(seed);
   const R = size * 0.4;
   for (let i = 0; i < count; i += 1) {
@@ -165,7 +165,7 @@ export function makeAlphaTexture(diffImage, alphaImage) {
 export function makeGrassTuftTexture({ seed = 5, palette = ['#4f6b2c', '#5d7a33', '#6f8a3c', '#3f5a24', '#7d9447', '#8f9a52'] } = {}) {
   const S = 256;
   const c = canvas(S, S);
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   const r = rng(seed);
   for (let i = 0; i < 90; i += 1) {
     const x = S * (0.08 + r() * 0.84);
@@ -190,7 +190,7 @@ export function makeGrassTuftTexture({ seed = 5, palette = ['#4f6b2c', '#5d7a33'
 export function makeChainLinkTexture() {
   const S = 64;
   const c = canvas(S, S);
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.strokeStyle = '#d9dee2';
   ctx.lineWidth = 4.2;
   ctx.beginPath();
@@ -211,7 +211,7 @@ export function makeChainLinkTexture() {
 // Large-scale colour variation (breaks up texture tiling on big ground planes).
 export function makeMacroNoiseTexture(seed = 9, size = 256) {
   const c = canvas(size, size);
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   const r = rng(seed);
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, size, size);
@@ -373,10 +373,10 @@ export function buildPineTree(seed = 1, { height = 12, rects = [[0, 0, 1, 1]] } 
       e.set(0, -a, 0);
       q.setFromEuler(e);
       const corners = [
-        [0, -width / 2, 0, 0], [len, -width / 2, 1, 0], [len, width / 2, 1, 1],
-        [0, -width / 2, 0, 0], [len, width / 2, 1, 1], [0, width / 2, 0, 1],
+        [0, -width / 2, 0], [len, -width / 2, 0], [len, width / 2, 1],
+        [0, -width / 2, 0], [len, width / 2, 1], [0, width / 2, 1],
       ];
-      for (const [cx, cz, cu, cv] of corners) {
+      for (const [cx, cz, cv] of corners) {
         const tilt = 0.15 + (cx / len) * droop;
         v.set(cx, 0.15 - cx * tilt + (r() - 0.5) * 0.05, cz * (0.55 + 0.45 * (cx / len))).applyQuaternion(q);
         v.y += y;

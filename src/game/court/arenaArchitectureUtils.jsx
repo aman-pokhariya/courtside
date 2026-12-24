@@ -74,7 +74,7 @@ export function getArchitecturalTexture(kind) {
   if (textureCache.has(kind)) return textureCache.get(kind);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (kind === 'grating') {
     ctx.fillStyle = '#9b9fa2';
     for (let offset = 0; offset < 256; offset += 32) {

@@ -56,7 +56,7 @@ export function getSignAtlas() {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seeded(77);
   SIGNS.forEach((sign, i) => {
     const col = i % 2;
@@ -108,7 +108,7 @@ export function getChalkWicketTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seeded(5);
   const chalkLine = (x0, y0, x1, y1, width = 9) => {
     for (let k = 0; k < 3; k += 1) {
@@ -149,7 +149,7 @@ export function getPuddleTexture(seed = 3) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seeded(seed);
   for (let i = 0; i < 26; i += 1) {
     const x = 128 + (rand() - 0.5) * 120;

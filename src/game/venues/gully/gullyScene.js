@@ -450,7 +450,7 @@ export function buildGully() {
   block = addRow(bucket, { originM: makeMatrix(-21, -34, 0), length: 16, rand, blockStart: block, signs, lights: shopLights, boxes });
   block = addRow(bucket, { originM: makeMatrix(5, -34, 0), length: 16, rand, blockStart: block, signs, lights: shopLights, boxes });
   block = addRow(bucket, { originM: makeMatrix(21, 34, Math.PI), length: 16, rand, blockStart: block, signs, lights: shopLights, boxes });
-  block = addRow(bucket, { originM: makeMatrix(-5, 34, Math.PI), length: 16, rand, blockStart: block, signs, lights: shopLights, boxes });
+  addRow(bucket, { originM: makeMatrix(-5, 34, Math.PI), length: 16, rand, blockStart: block, signs, lights: shopLights, boxes });
   // The gullies beyond (never in the camera's way).
   const lane = { rand, blockStart: 0, signs, lights: shopLights, boxes, fade: false, floorsRange: [3, 5], depth: 8 };
   addRow(bucket, { ...lane, originM: makeMatrix(-5, -44, Math.PI / 2), length: 70 });

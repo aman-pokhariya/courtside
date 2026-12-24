@@ -154,13 +154,14 @@ export function bleed(data, covered, width, height, channels, rounds = 12) {
   }
 }
 
-// jobs: [{ file, width, height, data: Uint8 RGB, quality }]. Needs Python with Pillow.
+// jobs: [{ file, width, height, data: Uint8 RGB, quality }], or RGBA with
+// channels: 4. Needs Python with Pillow.
 export function writePictures(jobs) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'humans-'));
   const list = jobs.map((job, i) => {
     const raw = path.join(folder, `${i}.rgb`);
     fs.writeFileSync(raw, job.data);
-    return { raw, file: job.file, width: job.width, height: job.height, quality: job.quality ?? 86, lossless: Boolean(job.lossless) };
+    return { raw, file: job.file, width: job.width, height: job.height, quality: job.quality ?? 86, lossless: Boolean(job.lossless), channels: job.channels ?? 3 };
   });
   const listFile = path.join(folder, 'jobs.json');
   fs.writeFileSync(listFile, JSON.stringify(list));

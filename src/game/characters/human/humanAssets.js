@@ -2,28 +2,12 @@
 //   base.bin       shared by everyone: faces, UVs, skin weights
 //   <legend>.bin   that player's shape (16-bit positions) and joint positions
 //   <legend>-head/-body/-hair.webp   their painted skin and hair map
-// File layout of .bin: [u32 header length][JSON header][raw arrays], see pack.mjs.
+// See loading/pack.js for the .bin files.
 import * as THREE from 'three';
+import { fetchPack } from '../../loading/pack.js';
 import { publicUrl } from '../../publicUrl.js';
 
 const FOLDER = publicUrl('models/humans/');
-const VIEWS = { i16: Int16Array, u8: Uint8Array, u16: Uint16Array, u32: Uint32Array, f32: Float32Array };
-
-export function parsePack(buffer) {
-  const headerLength = new DataView(buffer).getUint32(0, true);
-  const { arrays: listing, ...meta } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headerLength)));
-  const arrays = {};
-  for (const [name, { type, length, offset }] of Object.entries(listing)) {
-    arrays[name] = new VIEWS[type](buffer, 4 + headerLength + offset, length);
-  }
-  return { meta, arrays };
-}
-
-async function fetchPack(name) {
-  const response = await fetch(`${FOLDER}${name}.bin`);
-  if (!response.ok || (response.headers.get('content-type') ?? '').includes('text/html')) throw new Error(`${name}.bin is missing`);
-  return parsePack(await response.arrayBuffer());
-}
 
 // Pictures are decoded in the background, so nothing stutters when they are
 // first used.
@@ -50,7 +34,7 @@ function once(key, start) {
   }
   return requests.get(key);
 }
-const pack = (name) => once(name, () => fetchPack(name));
+const pack = (name) => once(name, () => fetchPack(`${FOLDER}${name}.bin`));
 const shared = (name, options) => once(name, () => fetchTexture(name, options));
 
 // One promise per legend (React's use() needs the same promise every render).
@@ -90,13 +74,13 @@ export function retainHuman(id) {
 export function loadHuman(id) {
   if (!humans.has(id)) {
     const human = (async () => {
-      const [base, shape, head, body, hair, pores, curls, strands, braid] = await Promise.all([
-        pack('base'), pack(id),
+      const [base, moves, shape, head, body, hair, pores, curls, strands, braid] = await Promise.all([
+        pack('base'), pack('moves'), pack(id),
         fetchTexture(`${id}-head`, { colour: true }), fetchTexture(`${id}-body`, { colour: true }), fetchTexture(`${id}-hair`),
         shared('pores', { repeat: true }), shared('hair-curls', { repeat: true }), shared('hair-strands', { repeat: true }), shared('hair-braid', { repeat: true }),
       ]);
       const eye = await shared(`eye-${shape.meta.look.eyes}`, { colour: true });
-      return { id, base, shape, textures: { head, body, hair, eye, pores, curls, strands, braid } };
+      return { id, base, moves, shape, textures: { head, body, hair, eye, pores, curls, strands, braid } };
     })();
     human.catch(() => humans.delete(id));
     humans.set(id, human);

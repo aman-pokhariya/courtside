@@ -102,7 +102,7 @@ function paint(ctx, scale, character, layout, colours) {
 
     // stripes down the side seams (the seam's outline comes from the pattern)
     const seam = layout.seams[side];
-    for (const [from, to, name] of SIDES[character.id] ?? []) {
+    for (const [from, to, name] of SIDES[kit.stripes ?? character.id] ?? []) {
       ctx.fillStyle = colour(name);
       for (const s of [-1, 1]) {
         ctx.beginPath();
@@ -151,12 +151,12 @@ function toTexture(element, srgb) {
 export function createJerseyPrint(character, layout) {
   if (typeof document === 'undefined') return null;
   const colour = canvas(HEIGHT * 2, HEIGHT);
-  const ctx = colour.getContext('2d');
+  const ctx = colour.getContext('2d', { willReadFrequently: true });
   paint(ctx, HEIGHT / (layout.height * 1000), character, layout);
   // the printed parts are smoother than the knit: same drawing in greys
   const rough = canvas(HEIGHT, HEIGHT / 2);
   const flat = { jersey: '#ffffff', trim: '#ffffff', number: '#a8a8a8', numberOutline: '#a8a8a8' };
-  paint(rough.getContext('2d'), HEIGHT / 2 / (layout.height * 1000), character, layout, flat);
+  paint(rough.getContext('2d', { willReadFrequently: true }), HEIGHT / 2 / (layout.height * 1000), character, layout, flat);
   const map = toTexture(colour, true);
   const roughnessMap = toTexture(rough, false);
   return { map, roughnessMap, dispose() { map.dispose(); roughnessMap.dispose(); } };

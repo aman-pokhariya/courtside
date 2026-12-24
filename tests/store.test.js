@@ -5,7 +5,7 @@
 // In Node there is no localStorage, so saving silently does nothing.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_CHARACTER_ID } from '../src/game/characters/roster.js';
+import { DEFAULT_CHARACTER_ID, ROSTER } from '../src/game/characters/roster.js';
 import { DEFAULT_VENUE_ID } from '../src/game/venues/registry.js';
 
 let copy = 0;
@@ -70,4 +70,33 @@ test('autostart with an unknown mode falls back to Shootaround', async () => {
   const store = await freshStore('?autostart=dunk-contest');
   assert.equal(store.get().screen, 'game');
   assert.equal(store.get().modeId, 'shootaround');
+});
+
+test('a game against others: opponent, difficulty, length and the computer playing for you, from a link', async () => {
+  const store = await freshStore('?legend=bird&rival=shaq&difficulty=hard&length=short&autostart=three-on-three&demo');
+  const { characterId, rivalId, difficulty, length, modeId, demo } = store.get();
+  assert.deepEqual([characterId, rivalId, difficulty, length, modeId, demo], ['bird', 'shaq', 'hard', 'short', 'three-on-three', true]);
+  const other = await freshStore('?legend=bird&rival=bird&difficulty=impossible&length=forever');
+  assert.notEqual(other.get().rivalId, 'bird', 'never against yourself');
+  assert.deepEqual([other.get().difficulty, other.get().length], ['medium', 'official']);
+});
+
+test('the teams always fit the legend and the opponent you picked', async () => {
+  const store = await freshStore(undefined);
+  const check = () => {
+    const { characterId, rivalId, teams: { mates, rivals } } = store.get();
+    assert.equal(new Set([characterId, rivalId, ...mates, ...rivals]).size, 6);
+  };
+  check();
+  for (const { id } of ROSTER) {
+    store.pickCharacter(id);
+    check();
+    store.pickRival(ROSTER.find((other) => other.id !== id).id);
+    check();
+    store.mixTeams();
+    check();
+  }
+  store.pickLength('short');
+  store.pickLength('endless');
+  assert.equal(store.get().length, 'short');
 });

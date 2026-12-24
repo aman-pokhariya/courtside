@@ -1,7 +1,7 @@
 // Solid things on the floor that the player and a rolling ball must not pass
 // through: the hoop stanchions and poles behind the baselines. The hoops
 // register them in live.obstacles (venues/shared/Hoop.jsx) and the player
-// controller pushes out of them (court/PlayerAndShot.jsx).
+// is pushed out of them (play/Player.js).
 //
 // Shapes, in world metres on the floor plane, with a height in metres:
 //   { kind: 'box', minX, maxX, minZ, maxZ, height }

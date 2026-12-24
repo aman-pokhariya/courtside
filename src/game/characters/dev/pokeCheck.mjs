@@ -1,27 +1,19 @@
 // Dev and test helper: plays the real animations and counts the skin points
 // that stick out of the clothes.
 //   node src/game/characters/dev/pokeCheck.mjs [legend,...] [clip,...]
-import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { AnimationMixer, Group, Texture, Triangle, Vector3 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { AnimationMixer, Group, Triangle, Vector3 } from 'three';
 import { PLAYER_ANIMATIONS, preparePlayerClip } from '../../court/playerAnimations.js';
 import { ROSTER } from '../roster.js';
-import { dressInNode } from './loadForNode.mjs';
+import { dressInNode, loadModel } from './loadForNode.mjs';
 
-const PUBLIC = new URL('../../../../public', import.meta.url);
 const SPEED = { idle: 0, walk: 1.5, jog: 3, run: 5, sprint: 7.5, jump: 2 };
 const REACH = 0.045; // m: how far outside still counts
 const TOLERANCE = 0.0015; // m
 let clips = null;
 
 export async function loadClips() {
-  const loader = new GLTFLoader();
-  loader.register(() => ({ name: 'NO_IMAGES', loadTexture: () => Promise.resolve(new Texture()) }));
-  clips ??= Object.fromEntries(await Promise.all(PLAYER_ANIMATIONS.map(async ([name, url]) => {
-    const bytes = await readFile(new URL(`.${url}`, `${PUBLIC}/`));
-    return [name, await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')];
-  })));
+  clips ??= Object.fromEntries(await Promise.all(PLAYER_ANIMATIONS.map(async ([name, url]) => [name, await loadModel(url.split('/').at(-1))])));
   return clips;
 }
 

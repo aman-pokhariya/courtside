@@ -1,16 +1,17 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import Crowd from '../crowd/Crowd.jsx';
+import PhoneFlashes from '../crowd/PhoneFlashes.jsx';
 import { arenaPulse } from '../graphics/arenaPulse.js';
-import Crowd from '../graphics/Crowd.jsx';
 import { ArchitectureBatch, getArchitecturalTexture, tubeBetween } from './arenaArchitectureUtils.jsx';
 
 const LED_BASE = new THREE.Color(1.35, 1.35, 1.35);
 const LED_FLASH = new THREE.Color();
 
 // One side of the bowl: concrete terraces, seats, rails, an animated LED
-// ribbon board along the front, and the fans (graphics/Crowd.jsx).
-export default function StadiumSeating({ position, rotationY = 0, width = 46, ledTexture, section = '101', crowdDensity = 1, seed = 1, phoneFlashes = false }) {
+// ribbon board along the front, and the fans.
+export default function StadiumSeating({ position, rotationY = 0, width = 46, ledTexture, section = '101', crowd, seed = 1, phoneFlashes = false }) {
   const ribbonMaterialRef = useRef(null);
   const concrete = useMemo(() => getArchitecturalTexture('concrete'), []);
   const upholstery = useMemo(() => getArchitecturalTexture('upholstery'), []);
@@ -78,7 +79,7 @@ export default function StadiumSeating({ position, rotationY = 0, width = 46, le
   }, [width]);
   const sectionTexture = useMemo(() => {
     const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 128;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#172530'; ctx.fillRect(0, 0, 256, 128);
     ctx.fillStyle = '#c2ccd2'; ctx.font = 'bold 18px Arial'; ctx.textAlign = 'center'; ctx.fillText('SECTION', 128, 30);
     ctx.fillStyle = '#f6f4ed'; ctx.font = 'bold 62px Arial'; ctx.fillText(section, 128, 96);
@@ -95,7 +96,8 @@ export default function StadiumSeating({ position, rotationY = 0, width = 46, le
         <planeGeometry args={[width - 0.3, 0.65]} />
         <meshBasicMaterial ref={ribbonMaterialRef} map={ribbonTexture} toneMapped={false} />
       </mesh>
-      {crowdDensity > 0 && <Crowd seats={parts.seats} density={crowdDensity} seed={seed} phoneFlashes={phoneFlashes} />}
+      <Crowd seats={parts.seats} seed={seed} brightness={0.62} {...crowd} />
+      {phoneFlashes && <PhoneFlashes seats={parts.seats} seed={seed} />}
       <ArchitectureBatch parts={parts.risers} color="#626b70" metalness={0} roughness={0.95} bumpMap={concrete} bumpScale={0.018} />
       <ArchitectureBatch parts={parts.seats} kind="seat" color="#263b4d" metalness={0} roughness={0.63} bumpMap={upholstery} bumpScale={0.001} />
       <ArchitectureBatch parts={parts.backs} kind="back" color="#263b4d" metalness={0} roughness={0.63} bumpMap={upholstery} bumpScale={0.001} />

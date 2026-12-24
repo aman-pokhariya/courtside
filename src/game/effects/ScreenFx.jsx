@@ -1,6 +1,7 @@
 // Full-screen overlay effects, drawn with HTML on top of the 3D canvas:
-// big "SWISH!" / "FROM DOWNTOWN!" callouts, the ON FIRE banner, coloured
-// screen-edge flashes, the 3-2-1-GO countdown and "NEW RECORD!".
+// big "SWISH!" / "FROM DOWNTOWN!" callouts, coloured screen-edge flashes, the
+// 3-2-1-GO countdown and "NEW RECORD!". The texts appear below the hoop, so
+// you can still watch the ball go in.
 // It listens to game events, so it needs no props. It never blocks clicks
 // (pointer-events: none).
 import { useEffect, useRef, useState } from 'react';
@@ -13,17 +14,25 @@ const TONES = {
   fire: '#ff6b1a',
   white: '#ffffff',
   ice: '#9be4ff',
+  red: '#ff5a4d',
 };
+const CALL_TONES = {
+  set: 'gold', copy: 'ice', copied: 'green', letter: 'red', 'their-letter': 'gold',
+  steal: 'green', block: 'green', 'their-steal': 'red', 'their-block': 'red', 'their-point': 'red', clock: 'gold',
+};
+
+const LAYUP_TITLES = { finger: 'FINGER ROLL!', reverse: 'REVERSE!', euro: 'EURO STEP!', floater: 'FLOATER!', power: 'LAID IT IN!' };
 
 const pick = (options) => options[Math.floor(Math.random() * options.length)];
 
 function describeMake(shot) {
-  const points = shot.points ?? 2;
+  const isLong = shot.three ?? (shot.points ?? 2) >= 3;
   if (shot.zone === 'dunk') return { title: pick(['SLAM DUNK!', 'THROWN DOWN!', 'JAM!']), tone: 'fire' };
+  if (shot.style) return { title: LAYUP_TITLES[shot.style], tone: shot.perfect ? 'green' : 'white' };
   if (shot.deep) return { title: 'FROM DOWNTOWN!', tone: 'gold' };
   if (shot.perfect && shot.swish) return { title: 'PERFECT SWISH!', tone: 'green' };
-  if (shot.swish) return { title: points >= 3 ? 'SPLASH!' : 'SWISH!', tone: 'white' };
-  if (points >= 3) return { title: 'BANG!', tone: 'gold' };
+  if (shot.swish) return { title: isLong ? 'SPLASH!' : 'SWISH!', tone: 'white' };
+  if (isLong) return { title: 'BANG!', tone: 'gold' };
   if (shot.perfect) return { title: 'PERFECT!', tone: 'green' };
   return { title: pick(['BUCKET!', 'COUNT IT!', 'GOOD!']), tone: 'white' };
 }
@@ -42,11 +51,6 @@ const STYLES = `
   25% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   80% { opacity: 1; transform: translate(-50%, -50%) scale(.94); }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(.7); }
-}
-@keyframes sfx-flicker {
-  0%, 100% { filter: brightness(1); transform: translateX(-50%) scale(1); }
-  30% { filter: brightness(1.25); transform: translateX(-50%) scale(1.03); }
-  60% { filter: brightness(.92); transform: translateX(-50%) scale(.99); }
 }
 @keyframes sfx-edge-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @keyframes sfx-shake {
@@ -105,10 +109,12 @@ export default function ScreenFx() {
     const offs = [
       gameEvents.on('shot:result', (shot) => {
         if (!shot.made) return;
-        const { title, tone } = describeMake(shot);
-        const parts = [`+${shot.points ?? 2}`];
-        if ((shot.streak ?? 0) >= 2) parts.push(`${shot.streak} IN A ROW`);
-        addCallout({ title, sub: parts.join('  ·  '), color: TONES[shot.onFire ? 'fire' : tone], big: Boolean(shot.deep || shot.zone === 'dunk') });
+        if (shot.callout !== false) {
+          const { title, tone } = describeMake(shot);
+          const parts = [`+${shot.points ?? 2}`];
+          if ((shot.streak ?? 0) >= 2) parts.push(`${shot.streak} IN A ROW`);
+          addCallout({ title, sub: parts.join('  ·  '), color: TONES[shot.onFire ? 'fire' : tone], big: Boolean(shot.deep || shot.zone === 'dunk') });
+        }
         if (shot.deep) {
           flashEdges(TONES.gold);
           launchConfetti({ count: 90, y: window.innerHeight * 0.95 });
@@ -117,8 +123,9 @@ export default function ScreenFx() {
         }
       }),
       gameEvents.on('shot:release', (release) => {
-        if (release.grade === 'perfect') flashEdges(TONES.green);
+        if (release.grade === 'perfect' && release.mine) flashEdges(TONES.green);
       }),
+      gameEvents.on('match:call', ({ kind, title, sub }) => addCallout({ title, sub: sub.toUpperCase(), color: TONES[CALL_TONES[kind] ?? 'white'], duration: 1700 })),
       gameEvents.on('dunk', (dunk) => {
         if (dunk.shatter) {
           flashEdges('#ffffff', true);
@@ -127,10 +134,10 @@ export default function ScreenFx() {
           flashEdges(TONES.fire);
         }
       }),
-      gameEvents.on('fire:start', () => {
+      gameEvents.on('fire:start', ({ modeId }) => {
         setOnFire(true);
         flashEdges(TONES.fire);
-        addCallout({ title: 'ON FIRE!', sub: 'BONUS POINTS ON EVERY MAKE', color: TONES.fire, big: true, duration: 1800 });
+        addCallout({ title: 'ON FIRE!', sub: modeId === 'blitz' ? 'DOUBLE POINTS' : 'BIGGER GREEN WINDOW', color: TONES.fire, big: true, duration: 1800 });
       }),
       gameEvents.on('fire:end', () => setOnFire(false)),
       gameEvents.on('game:countdown', ({ value }) => {
@@ -144,6 +151,7 @@ export default function ScreenFx() {
       }),
       gameEvents.on('game:over', (result) => {
         setOnFire(false);
+        if (result.won) launchConfettiCannons();
         if (!result.newRecord) return;
         const key = nextId++;
         setRecord({ key, score: result.score });
@@ -188,26 +196,12 @@ export default function ScreenFx() {
         />
       )}
 
-      {/* ON FIRE banner */}
-      {onFire && (
-        <div style={{
-          position: 'absolute', top: '12%', left: '50%', transform: 'translateX(-50%)',
-          padding: '.35rem 1.3rem', borderRadius: 999,
-          background: 'linear-gradient(90deg, #ff3d00, #ff8a00, #ffcc00)',
-          color: '#1b0600', fontWeight: 900, letterSpacing: '.22em', fontSize: '.95rem',
-          boxShadow: '0 0 30px rgba(255,120,0,.75)',
-          animation: 'sfx-flicker .6s ease-in-out infinite',
-        }}>
-          🔥 ON FIRE 🔥
-        </div>
-      )}
-
       {/* Callouts */}
       {callouts.map((callout, index) => (
         <div
           key={callout.id}
           style={{
-            position: 'absolute', left: '50%', top: `${18 + index * 11}%`, textAlign: 'center',
+            position: 'absolute', left: '50%', top: `${30 + index * 11}%`, textAlign: 'center',
             animation: `sfx-callout ${(callout.duration ?? 1500) / 1000}s cubic-bezier(.2,.8,.2,1) forwards`,
           }}
         >
@@ -221,7 +215,7 @@ export default function ScreenFx() {
           </div>
           {callout.sub && (
             <div style={{
-              marginTop: '.4rem', fontWeight: 900, letterSpacing: '.28em', fontSize: 'clamp(.8rem, 1.6vw, 1.15rem)',
+              marginTop: '.4rem', fontWeight: 900, letterSpacing: 'clamp(.08em, .4vw, .28em)', fontSize: 'clamp(.8rem, 1.6vw, 1.15rem)',
               color: '#fff', textShadow: '0 2px 10px rgba(0,0,0,.8)',
             }}>
               {callout.sub}

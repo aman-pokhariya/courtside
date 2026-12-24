@@ -5,22 +5,29 @@
 //
 // EVENT CATALOGUE (payload fields in braces; positions are plain {x, y, z} in metres)
 //   'shot:charge'     { characterId }                    shot meter started
-//   'shot:release'    { power, grade, position }         grade: 'perfect' | 'good' | 'early' | 'late'
+//   'shot:release'    { power, grade, mine, position }   grade: 'perfect' | 'good' | 'early' | 'late'; mine: by your player
 //   'shot:result'     { made, points, swish, perfect, deep, zone, distance, streak, onFire, position, characterId }
 //                     zone: 'paint' | 'mid' | 'three' | 'deep' | 'dunk'
+//                     callout: false = no big text, points: undefined = this mode has none
+//   'shot:leave'      {}                                 the ball left the hand
+//   'ball:dribble'    { strength }                       one bounce of the dribble
+//   'shoe:squeak'     {}
 //   'rim:hit'         { position, strength }             strength 0..1
 //   'backboard:hit'   { position, strength }
 //   'ball:bounce'     { position, strength }             ball hit the floor (dribble or loose ball)
 //   'net:swish'       { position }
-//   'dunk'            { position, characterId, power, shatter }   shatter: backboard broke (Shaq)
-//   'fire:start'      { characterId }                    3 makes in a row: "on fire"
+//   'dunk'            { position, landing, characterId, power, shatter }   landing: where the feet come down,
+//                     shatter: backboard broke (Shaq)
+//   'fire:start'      { characterId, modeId }            3 makes in a row: "on fire"
 //   'fire:end'        {}
 //   'celebrate'       { characterId, celebration }
 //   'game:countdown'  { value }                          3, 2, 1, then 0 = "GO"
 //   'game:start'      { modeId, characterId }
-//   'game:tick'       { secondsLeft }                    once per second in timed modes
+//   'game:tick'       { secondsLeft }                    once per second in timed modes, and
+//                                                        when your shot clock runs out
 //   'game:buzzer'     {}
-//   'game:over'       { modeId, score, best, newRecord }
+//   'game:over'       { modeId, score, best, newRecord } or against others { modeId, won }
+//   'match:call'      { kind, title, sub }               big text in a game against others (match/)
 //   'ui:hover'        {}
 //   'ui:select'       {}
 //   'ui:back'         {}

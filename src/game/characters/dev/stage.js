@@ -11,11 +11,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { PLAYER_ANIMATIONS, preparePlayerClip } from '../../court/playerAnimations.js';
 import { publicUrl } from '../../publicUrl.js';
-import { applyBodyBuild } from '../bodyBuild.js';
-import { dressLegendBody } from '../bodyDress.js';
+import { finish } from '../../steps.js';
+import { applyBodyBuild, AVATAR_REST } from '../bodyBuild.js';
+import { dressingSteps } from '../bodyDress.js';
 import { getCharacter, getHeightScale } from '../roster.js';
 import { loadHuman } from '../human/humanAssets.js';
-import { createHuman } from '../human/human.js';
+import { humanSteps } from '../human/human.js';
 
 const params = new URLSearchParams(window.location.search);
 const cells = (params.get('cells') ?? 'curry:face,curry:legs').split(',').filter(Boolean).map((cell) => {
@@ -56,7 +57,6 @@ scene.add(floor);
 
 const loader = new GLTFLoader();
 const [avatar, ...clips] = await Promise.all([publicUrl('models/player.glb'), ...PLAYER_ANIMATIONS.map(([, url]) => url)].map((url) => loader.loadAsync(url)));
-const normalMap = await avatar.parser.getDependency('texture', 0).catch(() => null);
 await document.fonts.load('40px Anton').catch(() => {});
 
 // camera: [distance, height on a 1.88 m body, fov, how much higher the camera is]
@@ -75,7 +75,7 @@ function dressRaw(model, profile, assets) {
   let mesh = null;
   model.traverse((o) => { if (!mesh && o.isSkinnedMesh) mesh = o; });
   mesh.visible = params.has('ghost');
-  const human = createHuman({ mesh, profile, assets });
+  const human = finish(humanSteps({ mesh, profile, assets }));
   return { human, update() {}, cloth: [] };
 }
 
@@ -83,11 +83,10 @@ async function build(id) {
   const character = getCharacter(id);
   const model = cloneSkeleton(avatar.scene);
   const profile = applyBodyBuild(model, character);
-  const box = new THREE.Box3().setFromObject(model);
   const assets = await loadHuman(id);
-  const dressing = raw ? dressRaw(model, profile, assets) : dressLegendBody({ scene: model, character, profile, assets, normalMap });
+  const dressing = raw ? dressRaw(model, profile, assets) : finish(dressingSteps({ scene: model, character, profile, assets }));
   if (params.has('mood')) dressing.human.setMood(params.get('mood'), 1);
-  const [bottom, top] = [dressing.bottom ?? box.min.y, dressing.top ?? box.max.y];
+  const { bottom, top } = { ...AVATAR_REST, ...dressing };
   const fit = 1.88 / (top - bottom);
   model.scale.setScalar(fit);
   model.position.y = -bottom * fit;

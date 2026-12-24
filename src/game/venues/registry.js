@@ -7,7 +7,7 @@
 //   <Venue level quality northNetPulseRef southNetPulseRef scoreboardTexture />
 // It must draw everything around the players: ground + court lines, both
 // hoops (shared/Hoop.jsx, same rim positions), lights (shared/VenueSun.jsx),
-// sky/environment (shared/VenueEnvironment.jsx), fog and scenery.
+// sky (loading/Sky.jsx), fog and scenery. Its pictures are listed in pictures.js.
 //
 // A venue module may also export `look`, read by VenueScene and the post
 // effects:  export const look = { exposure: 1, bloom: 0.5, fogColor: '#...' }

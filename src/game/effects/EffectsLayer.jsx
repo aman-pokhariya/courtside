@@ -31,7 +31,7 @@ function makeSoftTexture() {
   const size = 64;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   gradient.addColorStop(0, 'rgba(255,255,255,1)');
   gradient.addColorStop(0.25, 'rgba(255,255,255,0.75)');
@@ -48,7 +48,7 @@ function makeStarTexture() {
   const size = 64;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const c = size / 2;
   const glow = ctx.createRadialGradient(c, c, 0, c, c, c);
   glow.addColorStop(0, 'rgba(255,255,255,1)');
@@ -74,7 +74,7 @@ function getLabelTexture(label, color) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '900 150px Anton, Impact, "Arial Black", sans-serif';
@@ -557,7 +557,7 @@ export default function EffectsLayer({ level = 'high' }) {
       burstConfetti(hx, hy - 0.2, hz, p.deep ? 110 : big ? 70 : 32);
       startRing(hx, hy - 0.02, hz, { flat: true, from: 0.45, to: big ? 1.6 : 1.2, duration: 0.5, color: hot ? fx.colors.orange : fx.colors.gold, glow: 2.5 });
       const labelColor = p.perfect ? '#22e57a' : hot ? '#ff7a1a' : '#ffc53d';
-      showLabel(`+${points}`, labelColor, hx, hy + 0.55, hz);
+      if (p.points) showLabel(`+${points}`, labelColor, hx, hy + 0.55, hz);
       return;
     }
     if (type === 'dunk') {
@@ -570,7 +570,7 @@ export default function EffectsLayer({ level = 'high' }) {
       return;
     }
     if (type === 'landing') {
-      const { x, z } = live.player.position;
+      const { x, z } = p.landing ?? live.player.position;
       startRing(x, 0.03, z, { flat: true, from: 0.3, to: 3.4, duration: 0.6, color: fx.colors.gold, glow: 1.6 });
       for (let i = 0; i < Math.round(28 * scale); i += 1) {
         const angle = Math.random() * Math.PI * 2;

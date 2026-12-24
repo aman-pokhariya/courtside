@@ -10,5 +10,8 @@ export const arenaPulse = {
   fire: false,                       // a player is "on fire"
   cheer: 0,                          // 0..1 crowd excitement burst
   hype: 0.35,                        // 0..1 background crowd level
+  groan: 0,                          // 0..1 "so close!" after a miss
+  focus: new THREE.Vector3(0, 1, -12), // what the crowd is looking at: the ball
+  watched: new THREE.Vector3(0, -99, 0), // what the camera is looking at: nobody may hide it
   lastMakeHoop: null,                // 'north' | 'south'
 };

@@ -1,6 +1,6 @@
 # How the players work
 
-This page explains how the players in Courtside Legends are made: the bodies, faces, hair and moving clothes. You don't need to know 3D programming to read it.
+This page explains how the players in Courtside Legends are made: the bodies, faces, hair, moving clothes, their movements and the people in the stands. You don't need to know 3D programming to read it.
 
 ## The short version
 
@@ -12,6 +12,8 @@ This page explains how the players in Courtside Legends are made: the bodies, fa
 | Hair and beards | Many thin see-through layers stacked on top of each other | [`human/hair.js`](src/game/characters/human/hair.js) |
 | Eyes | Real eyeballs with a clear front, blinking lids and lashes | [`human/eyes.js`](src/game/characters/human/eyes.js) |
 | Clothes | A physics simulation that runs 3 to 4 times in every frame | [`clothSim.js`](src/game/characters/clothSim.js) |
+| Layups, dunks and blocks | Recordings of real people, with feet and hands corrected by the game | [`moveRig.js`](src/game/court/moveRig.js), [`footRig.js`](src/game/court/footRig.js) |
+| The crowd | A flip-book of movements that the graphics card reads by itself | [`src/game/crowd/`](src/game/crowd/) |
 
 ## 1. The body: one model, eight people
 
@@ -75,24 +77,54 @@ Two details make it stable. The steps are small (3 to 4 per frame), and the resu
 
 **The jersey pattern.** A number printed straight onto a curved chest would stretch. So the front and back of the jersey are first flattened, like a sewing pattern, then printed and draped over the body.
 
-## 5. Try it yourself
+**The other players.** The physics takes 4 to 5 milliseconds per player, and at 60 pictures per second there are only 16 for everything. That's fine for one player, but not for six. So in games against others, only your own player has the full physics. The clothes of the others follow the bones like skin does, and their hems hang on a few extra bones with springs, so they still swing ([`hemBones.js`](src/game/characters/hemBones.js)).
+
+## 5. The movements
+
+> **Picture this:** you put stickers on a friend's elbows, knees and feet, film them in the dark and later connect only the dots. You'd still see a person walking.
+
+That's **motion capture**. Many cameras film small markers on a person's body, and a computer works out how every bone turned. Layups, dunks, blocks and the defensive slide are such recordings, from a free library of Carnegie Mellon University.
+
+A recording doesn't fit right away, because our players have other arm and leg lengths. Two steps fix that:
+
+1. **Copy the angles, not the places.** If the knee of the recorded person bends by 40 degrees, our player's knee bends by 40 degrees too. This is called **retargeting**, and a script does it once, ahead of time ([`scripts/motion/`](scripts/motion/)).
+2. **Correct hands and feet.** With longer legs, the same angles can push a shoe into the floor. So the game asks the question the other way round: the foot has to be *here*, so how far must the knee bend? This is **inverse kinematics**. It's how you reach for a cup: you think about the cup, not about your elbow. The same trick keeps both hands on the ball.
+
+## 6. The crowd
+
+> **Picture this:** a flip-book. Every page shows the same person a moment later.
+
+About 3,600 people sit in the arena. If the game had to move the bones of each of them in every frame, nothing else would get done. So all the thinking happens once, at the start:
+
+1. There are only 16 different bodies, with 600 points each. Clothes, colours, hair and size differ, so you don't notice.
+2. For every body and every movement (clapping, waving, getting up and so on), the game works out where each point is, picture by picture. That's the flip-book.
+3. The flip-book is stored as an image, because graphics cards are very good at reading images. But the numbers in its pixels aren't colours. They say where a point is: how far left or right, how high and how far forward.
+4. While you play, the game only tells the graphics card "person 812 started clapping now". The graphics card looks up the right page by itself, for all of them at the same time.
+
+Game developers call this **vertex animation textures**. People far away also get simpler bodies: 160 triangles instead of 1,100.
+
+## 7. Try it yourself
 
 Start the game with `npm run dev`, then:
 
 - **See what the physics does:** open `http://localhost:5190/?legend=jordan&venue=gym&autostart=shootaround`, run around, then add `&nocloth=1` to the address and compare.
 - **Play on the moon:** in [`clothSim.js`](src/game/characters/clothSim.js), change `gravity: -9.81` to `-1.6`. The clothes float. (Change it back afterwards.)
 - **Change a face:** follow the four steps in [`scripts/humans/README.md`](scripts/humans/README.md).
+- **See every move as a film strip:** open `http://localhost:5190/src/game/characters/dev/moves.html`.
+- **Look at the crowd up close:** open `http://localhost:5190/src/game/crowd/dev/crowd.html`.
+- **Watch the computer play itself:** open `http://localhost:5190/?autostart=three-on-three&venue=arena&demo`.
 
-## 6. Tools used
+## 8. Tools used
 
 - **three.js** draws the 3D scene in the browser, **React Three Fiber** lets React control it, and **GLSL** is the language of the shaders.
 - **MakeHuman** (free, CC0) for body shapes and skin photos, and **Mixamo's** skeleton layout for the bones.
+- **CMU Graphics Lab Motion Capture Database** (free) for layups, dunks, blocks and the defensive slide.
 - **Node.js** scripts build the bodies once, ahead of time. **Python** with Pillow only saves the pictures.
 - **Playwright** opens the game in a real browser, plays it and takes screenshots. That's how the faces and clothes were checked.
 
-## 7. Videos and reading
+## 9. Videos and reading
 
-Start at the top. The links were checked on 23 December 2026.
+Start at the top. The links were checked on 23 and 25 December 2026.
 
 | Video | Channel and length | What it covers |
 |---|---|---|
@@ -103,6 +135,9 @@ Start at the top. The links were checked on 23 December 2026.
 | [How Do Games Render Fur?](https://www.youtube.com/watch?v=9dr-tRQzij4) | Acerola, 29 min | Shell texturing, the layer trick used for hair and beards |
 | [OpenGL Skeletal Animation Tutorial #1](https://www.youtube.com/watch?v=f3Cr8Yx3GGA) | ThinMatrix, 14 min | An overview of how bones animate a model |
 | [Simple Character Controller](https://www.youtube.com/watch?v=EkPfhzIbp2g) | SimonDev, 10 min | A walking and running character in three.js, with smooth changes between the movements |
+| [How Motion Capture Works](https://www.youtube.com/watch?v=uhjXBwjMtlk) | MovieMation, 4 min | How the movements of actors get into games and films |
+| [Inverse kinematics. Explaining every step](https://www.youtube.com/watch?v=SGF3sE2fe_k) | WeirdDevers, 6 min | How to work out the joints when you know where the hand or foot has to be |
+| [Vertex Animation Textures for Crowds](https://www.youtube.com/watch?v=StGJ1l8noNs) | Houdini, 15 min | The flip-book trick of our crowd, in professional tools |
 | [Shaders for Game Devs, Part 1](https://www.youtube.com/watch?v=kfM-yu0iQBk) | Freya Holmér, almost 4 hours | A full lecture. Good first stops: what shaders are (0:00) and first shader code (51:29) |
 
 | Reading | Level |

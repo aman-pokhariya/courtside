@@ -9,20 +9,19 @@
 //     fire escapes, a chain-link fence that fades when the camera is outside it
 // Only VenueSun casts shadows (a cold street-light key), so the player keeps
 // one clear shadow; the neon adds shadowless coloured pools of light.
-import { MeshReflectorMaterial, useTexture } from '@react-three/drei';
+import { MeshReflectorMaterial } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { publicUrl } from '../../publicUrl.js';
+import { usePictures } from '../../loading/pictures.js';
+import Sky from '../../loading/Sky.jsx';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
-import VenueEnvironment from '../shared/VenueEnvironment.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 import { createFacadeMaterial, createGlowTexture, createUnitTowerGeometry, seededRandom, setFacadeAttributes, tiled } from '../rooftop/cityKit.js';
 
 export const look = { exposure: 1.12, bloom: 0.95, bloomThreshold: 0.62, vignette: 0.62, contrast: 0.08, saturation: 0.1 };
 
-const BASE = publicUrl('venues/neon/');
 const FOG = '#14121d';
 const FENCE = { x: 17, z: 27.5, h: 4 };
 
@@ -44,7 +43,7 @@ function createNeonTexture(lines, color, { vertical = false, font = 'Anton, Impa
   const pad = 40;
   const size = vertical ? 120 : 110;
   const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.font = `${weight} ${size}px ${font}`;
   const chars = vertical ? [...lines[0]] : lines;
   const widths = chars.map((t) => ctx.measureText(t).width);
@@ -171,7 +170,7 @@ function createPuddleMask() {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   // roughness: light = rough asphalt, dark = standing water
   ctx.fillStyle = 'rgb(150,150,150)';
   ctx.fillRect(0, 0, size, size);
@@ -196,7 +195,7 @@ function createPuddleMask() {
 }
 
 function WetGround({ quality }) {
-  const [diff, nor] = useTexture([`${BASE}asphalt_02_diff_1k.jpg`, `${BASE}asphalt_02_nor_gl_1k.jpg`]);
+  const [diff, nor] = usePictures(['shared/asphalt_diff', 'shared/asphalt_nor']);
   const size = [110, 120];
   const maps = useMemo(() => {
     const puddles = createPuddleMask();
@@ -297,12 +296,8 @@ function Buildings() {
 // Brick ground floors with shop windows and roller shutters along the
 // facades that face the court, so the close-up detail is real material.
 function Storefronts() {
-  const [brickDiff, brickNor, brickRough, shutterDiff, shutterNor] = useTexture([
-    `${BASE}brick_4_diff_1k.jpg`,
-    `${BASE}brick_4_nor_gl_1k.jpg`,
-    `${BASE}brick_4_rough_1k.jpg`,
-    `${BASE}painted_metal_shutter_diff_1k.jpg`,
-    `${BASE}painted_metal_shutter_nor_gl_1k.jpg`,
+  const [brickDiff, brickNor, brickRough, shutterDiff, shutterNor] = usePictures([
+    'neon/brick_diff', 'neon/brick_nor', 'neon/brick_rough', 'neon/shutter_diff', 'neon/shutter_nor',
   ]);
   const fronts = useMemo(() => [
     { pos: [-26.95, 0, 0], rotY: Math.PI / 2, len: 92 },
@@ -444,7 +439,7 @@ function createChainLinkTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.clearRect(0, 0, size, size);
   ctx.strokeStyle = 'rgba(190,195,200,1)';
   ctx.lineWidth = 5;
@@ -543,6 +538,7 @@ function Rain({ count }) {
         vec3 right = vec3(toCam.z, 0.0, -toCam.x);
         vec3 world = p + right * position.x + vec3(0.12, 1.0, 0.0) * position.y;
         vAlpha = (0.16 + aSeed.w * 0.22) * smoothstep(0.0, 1.5, p.y);
+        vAlpha *= smoothstep(1.5, 5.0, distance(uCam, p)); // right in front of the camera it would be a thick white bar
         vV = uv.y;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
       }
@@ -777,7 +773,7 @@ export default function NeonVenue({ level, quality, northNetPulseRef, southNetPu
       <fogExp2 attach="fog" args={[FOG, 0.0105]} />
 
       {/* Overcast night sky (Poly Haven) for the sky and soft reflections */}
-      <VenueEnvironment files={`${BASE}kloppenheim_07_puresky_1k.hdr`} background backgroundIntensity={0.16} backgroundBlurriness={0.12} environmentIntensity={0.28} />
+      <Sky picture="neon/sky" light={0.28} brightness={0.16} blur={0.12} />
       <hemisphereLight args={['#3a3460', '#120d10', 0.28]} />
       {/* Cold street-light key: the one light with shadows */}
       <VenueSun quality={quality} direction={[0.55, 1.35, 0.25]} intensity={0.95} color="#cfd9ff" softness={3.5} />

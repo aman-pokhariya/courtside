@@ -57,7 +57,8 @@ function GradeDriver({ quality, bloomRef, vignetteRef, onLookChange, lookVersion
   return null;
 }
 
-export default function PostFx({ level = 'high' }) {
+// composerRef: gets the EffectComposer, for the warm-up.
+export default function PostFx({ level = 'high', composerRef }) {
   const quality = getQualityConfig(level);
   const bloomRef = useRef(null);
   const vignetteRef = useRef(null);
@@ -77,7 +78,7 @@ export default function PostFx({ level = 'high' }) {
         lookVersion={lookVersion}
         onLookChange={setLookVersion}
       />
-      <EffectComposer multisampling={0} enableNormalPass={false}>
+      <EffectComposer ref={composerRef} multisampling={0} enableNormalPass={false}>
         {ao ? (
           <N8AO
             halfRes={quality.aoHalfRes}

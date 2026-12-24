@@ -5,8 +5,9 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import Crowd from '../../crowd/Crowd.jsx';
+import PhoneFlashes from '../../crowd/PhoneFlashes.jsx';
 import { arenaPulse } from '../../graphics/arenaPulse.js';
-import Crowd from '../../graphics/Crowd.jsx';
 import { ArchitectureBatch } from '../../court/arenaArchitectureUtils.jsx';
 
 const ROWS = 9;
@@ -20,7 +21,7 @@ const LED_FLASH = new THREE.Color();
 
 // One straight section of the upper deck, built in its own space:
 // the front edge runs along x, rows climb towards -z.
-function UpperSection({ position, rotationY, width, ledTexture, density, seed, phoneFlashes }) {
+function UpperSection({ position, rotationY, width, ledTexture, crowd, seed, phoneFlashes }) {
   const ribbonRef = useRef(null);
   const ribbon = useMemo(() => {
     const t = ledTexture.clone();
@@ -76,18 +77,19 @@ function UpperSection({ position, rotationY, width, ledTexture, density, seed, p
       </mesh>
       <ArchitectureBatch parts={parts.risers} color="#1c2126" metalness={0} roughness={0.95} />
       <ArchitectureBatch parts={parts.nosings} color="#3b4148" metalness={0.1} roughness={0.8} />
-      <Crowd seats={parts.seats} density={density} seed={seed} phoneFlashes={phoneFlashes} brightness={0.4} />
+      <Crowd seats={parts.seats} seed={seed} brightness={0.4} blockSize={160} {...crowd} />
+      {phoneFlashes && <PhoneFlashes seats={parts.seats} seed={seed} />}
     </group>
   );
 }
 
-export default function UpperBowl({ ledTexture, density = 0.95, phoneFlashes = false }) {
+export default function UpperBowl({ ledTexture, crowd, phoneFlashes = false }) {
   return (
     <group>
-      <UpperSection position={[-24.2, 0, 0]} rotationY={Math.PI / 2} width={64} ledTexture={ledTexture} density={density} seed={21} phoneFlashes={phoneFlashes} />
-      <UpperSection position={[24.2, 0, 0]} rotationY={-Math.PI / 2} width={64} ledTexture={ledTexture} density={density} seed={22} phoneFlashes={phoneFlashes} />
-      <UpperSection position={[0, 0, -33.4]} rotationY={0} width={46} ledTexture={ledTexture} density={density} seed={23} phoneFlashes={phoneFlashes} />
-      <UpperSection position={[0, 0, 33.4]} rotationY={Math.PI} width={46} ledTexture={ledTexture} density={density} seed={24} phoneFlashes={phoneFlashes} />
+      <UpperSection position={[-24.2, 0, 0]} rotationY={Math.PI / 2} width={64} ledTexture={ledTexture} crowd={crowd} seed={21} phoneFlashes={phoneFlashes} />
+      <UpperSection position={[24.2, 0, 0]} rotationY={-Math.PI / 2} width={64} ledTexture={ledTexture} crowd={crowd} seed={22} phoneFlashes={phoneFlashes} />
+      <UpperSection position={[0, 0, -33.4]} rotationY={0} width={46} ledTexture={ledTexture} crowd={crowd} seed={23} phoneFlashes={phoneFlashes} />
+      <UpperSection position={[0, 0, 33.4]} rotationY={Math.PI} width={46} ledTexture={ledTexture} crowd={crowd} seed={24} phoneFlashes={phoneFlashes} />
     </group>
   );
 }

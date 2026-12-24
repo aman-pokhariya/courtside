@@ -187,8 +187,8 @@ export function getSteelBoardTextures(paint = '#f1efe9', lineColor = '#d6461f') 
   return cached(`steel:${paint}:${lineColor}`, () => {
     const color = boardCanvas();
     const rough = boardCanvas();
-    const ctx = color.getContext('2d');
-    const rctx = rough.getContext('2d');
+    const ctx = color.getContext('2d', { willReadFrequently: true });
+    const rctx = rough.getContext('2d', { willReadFrequently: true });
     const { w, h } = BOARD_PX;
     const rand = seededRandom(91);
     ctx.fillStyle = paint;
@@ -230,8 +230,8 @@ export function getRustyBoardTextures(paint = '#dcd6c8', lineColor = '#2b2b2b') 
   return cached(`rusty:${paint}:${lineColor}`, () => {
     const color = boardCanvas();
     const rough = boardCanvas();
-    const ctx = color.getContext('2d');
-    const rctx = rough.getContext('2d');
+    const ctx = color.getContext('2d', { willReadFrequently: true });
+    const rctx = rough.getContext('2d', { willReadFrequently: true });
     const { w, h } = BOARD_PX;
     const rand = seededRandom(47);
     ctx.fillStyle = paint;
@@ -286,7 +286,7 @@ export function getRustyBoardTextures(paint = '#dcd6c8', lineColor = '#2b2b2b') 
 export function getClearBoardMarkings(lineColor = '#f8faf8') {
   return cached(`clear:${lineColor}`, () => {
     const canvas = boardCanvas();
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     drawBoardLines(ctx, lineColor, 16, 22);
     return toTexture(canvas);
   });
@@ -298,7 +298,7 @@ export function getRustTexture() {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 256;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const rand = seededRandom(5);
     ctx.fillStyle = '#5d4a3b';
     ctx.fillRect(0, 0, 256, 256);

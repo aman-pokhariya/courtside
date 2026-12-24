@@ -5,7 +5,7 @@ const cache = new Map();
 function canvasTexture(width, height, draw, color = true) {
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
-  draw(canvas.getContext('2d'), width, height);
+  draw(canvas.getContext('2d', { willReadFrequently: true }), width, height);
   const texture = new THREE.CanvasTexture(canvas);
   if (color) texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -31,28 +31,6 @@ export function getBackboardMarkings() {
     ctx.strokeRect(348, 298, 328, 250);
     ctx.fillStyle = '#e63935'; ctx.fillRect(34, 10, 956, 6);
   }));
-}
-
-export function getNetTexture() {
-  return cached('braided-net', () => {
-    const texture = canvasTexture(256, 256, (ctx) => {
-      const rope = new Path2D();
-      // Repeating diamonds meet exactly at tile edges; no cylinder diagonals.
-      rope.moveTo(128, 0); rope.lineTo(256, 128); rope.lineTo(128, 256); rope.lineTo(0, 128); rope.closePath();
-      ctx.lineJoin = 'round';
-      for (const [width, color] of [[12, '#827e73'], [9, '#dedbd0'], [3, '#fffdf3']]) {
-        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(rope);
-      }
-      ctx.setLineDash([2, 5]); ctx.strokeStyle = '#a59f90'; ctx.lineWidth = 6; ctx.stroke(rope);
-      ctx.setLineDash([]);
-      for (const [x, y] of [[128, 0], [0, 128], [256, 128], [128, 256]]) {
-        ctx.fillStyle = '#e2dfd3'; ctx.beginPath(); ctx.ellipse(x, y, 8, 6, -0.5, 0, Math.PI * 2); ctx.fill();
-      }
-    });
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(12, 3);
-    return texture;
-  });
 }
 
 function digit(ctx, value, x, y, scale) {
@@ -97,7 +75,7 @@ export function useScoreboardTexture(board) {
   const texture = useMemo(() => canvasTexture(1024, 512, (ctx) => drawScoreboard(ctx, {})), []);
   const key = JSON.stringify(board ?? {});
   useEffect(() => {
-    drawScoreboard(texture.image.getContext("2d"), board ?? {});
+    drawScoreboard(texture.image.getContext("2d", { willReadFrequently: true }), board ?? {});
     texture.needsUpdate = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [texture, key]);
@@ -115,51 +93,4 @@ export function getScorerTexture() {
     text(ctx, 'OFFICIAL SCORER  /  SHOOT FOR THE RECORD', 900, 175, 24, '#a9bfd2');
     ledGrid(ctx, 1536, 256);
   }));
-}
-
-export function getStrategyTexture() {
-  return cached('strategy-board', () => canvasTexture(1024, 576, (ctx) => {
-    ctx.fillStyle = '#ecefe6'; ctx.fillRect(0, 0, 1024, 576);
-    text(ctx, 'THE GAME PLAN', 512, 43, 30, '#263844');
-    ctx.strokeStyle = '#94a6ac'; ctx.lineWidth = 3;
-    ctx.strokeRect(44, 80, 654, 450); ctx.strokeRect(253, 80, 236, 180);
-    ctx.beginPath(); ctx.arc(371, 260, 118, 0, Math.PI); ctx.stroke();
-    ctx.beginPath(); ctx.arc(371, 105, 300, 0.1, Math.PI - 0.1); ctx.stroke();
-    ctx.beginPath(); ctx.arc(371, 115, 15, 0, Math.PI * 2); ctx.stroke();
-    const players = [[371, 455], [150, 340], [602, 340], [280, 220], [465, 170]];
-    players.forEach(([x, y], i) => {
-      ctx.strokeStyle = '#1e5f98'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(x, y, 21, 0, Math.PI * 2); ctx.stroke();
-      text(ctx, String(i + 1), x, y, 23, '#1e5f98');
-      text(ctx, '×', x + 40, y - 35, 40, '#b63c35');
-    });
-    const arrow = (x, y, tx, ty, dash = false) => {
-      ctx.strokeStyle = '#1e5f98'; ctx.lineWidth = 4; ctx.setLineDash(dash ? [10, 8] : []);
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
-      const angle = Math.atan2(ty - y, tx - x);
-      ctx.beginPath(); ctx.moveTo(tx - 16 * Math.cos(angle - 0.45), ty - 16 * Math.sin(angle - 0.45));
-      ctx.lineTo(tx, ty); ctx.lineTo(tx - 16 * Math.cos(angle + 0.45), ty - 16 * Math.sin(angle + 0.45)); ctx.stroke();
-    };
-    arrow(347, 443, 174, 350, true); arrow(172, 317, 304, 150); arrow(486, 189, 582, 299);
-    text(ctx, '01  SPACE', 852, 160, 25, '#263844');
-    text(ctx, '02  SCREEN', 852, 225, 25, '#263844');
-    text(ctx, '03  SHOOT', 852, 290, 25, '#263844');
-    text(ctx, 'MAKE THE EXTRA PASS.', 852, 430, 14, '#536975');
-    text(ctx, 'LEGENDS NEVER DIE.', 852, 463, 14, '#536975');
-  }));
-}
-
-export function getWoodSurface() {
-  return cached('wood-surface', () => {
-    const bumpMap = canvasTexture(256, 512, (ctx) => {
-      ctx.fillStyle = '#888'; ctx.fillRect(0, 0, 256, 512);
-      for (let x = 0; x < 256; x += 2) {
-        ctx.strokeStyle = `rgba(255,255,255,${0.12 + Math.sin(x * 17) * 0.08})`; ctx.lineWidth = 0.8;
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.bezierCurveTo(x + 3, 160, x - 4, 350, x, 512); ctx.stroke();
-      }
-      ctx.fillStyle = '#333'; ctx.fillRect(0, 0, 1, 512);
-    }, false);
-    bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.repeat.set(28, 10);
-    return { bumpMap };
-  });
 }

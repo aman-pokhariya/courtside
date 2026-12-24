@@ -2,14 +2,13 @@
 // ploughed snow banks, snow-laden firs built from photographed fir twigs, a
 // timber lodge with warm windows and a smoking chimney, snowy peaks on the
 // horizon and gently falling snow, under a real low-sun winter sky (Poly Haven).
-import { useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { publicUrl } from '../../publicUrl.js';
+import { pictureCanvas, usePictures } from '../../loading/pictures.js';
+import Sky from '../../loading/Sky.jsx';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
-import VenueEnvironment from '../shared/VenueEnvironment.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 import {
   buildPineTree,
@@ -24,8 +23,6 @@ import {
   withOccluderFade,
 } from '../park/natureKit.js';
 
-const BASE = publicUrl('venues/snow/');
-const SHARED = publicUrl('venues/park/'); // the asphalt normal map is shared with the park venue
 // Sun position measured from the HDRI.
 const SUN_DIR = [0.7684, 0.3078, 0.5611];
 const SLAB = { x: 16.6, z: 26.8 };
@@ -52,8 +49,8 @@ function makeCourtTextures() {
   const rough = document.createElement('canvas');
   rough.width = W / 4;
   rough.height = Math.round(H / 4);
-  const ctx = color.getContext('2d');
-  const rctx = rough.getContext('2d');
+  const ctx = color.getContext('2d', { willReadFrequently: true });
+  const rctx = rough.getContext('2d', { willReadFrequently: true });
   const r = rng(5);
   const px = (x) => (x + SLAB.x) * ppm;
   const pz = (z) => (z + SLAB.z) * ppm;
@@ -233,7 +230,7 @@ function PineForest({ textures }) {
     buildPineTree(9, { height: 14, rects: TWIG_RECTS }),
     buildPineTree(21, { height: 17, rects: TWIG_RECTS }),
   ], []);
-  const twigTexture = useMemo(() => makeAlphaTexture(textures.twigs.image, textures.twigsAlpha.image), [textures]);
+  const twigTexture = useMemo(() => makeAlphaTexture(pictureCanvas(textures.twigs), pictureCanvas(textures.twigsAlpha)), [textures]);
   const needles = useMemo(() => withOccluderFade(new THREE.MeshStandardMaterial({
     map: twigTexture,
     alphaTest: 0.45,
@@ -381,7 +378,7 @@ function makeSmokeTexture() {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 64;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,0.9)');
   g.addColorStop(0.5, 'rgba(255,255,255,0.35)');
@@ -533,7 +530,8 @@ function FallingSnow({ count = 2600 }) {
         gl_Position = projectionMatrix * mv;
         float dist = -mv.z;
         gl_PointSize = uSize * uPixelRatio * (0.45 + aSeed * 0.8) / max(dist, 0.5);
-        vAlpha = smoothstep(0.6, 2.5, dist) * (1.0 - smoothstep(16.0, 23.0, length(rel)));
+        // Right in front of the camera a flake would be a big white ball.
+        vAlpha = smoothstep(1.0, 5.0, dist) * (1.0 - smoothstep(16.0, 23.0, length(rel)));
       }`,
     fragmentShader: /* glsl */ `
       varying float vAlpha;
@@ -569,22 +567,22 @@ function FallingSnow({ count = 2600 }) {
 }
 
 export default function SnowVenue({ quality, northNetPulseRef, southNetPulseRef }) {
-  const textures = useTexture({
-    snowDiff: `${BASE}snow_diff_1k.jpg`,
-    snowNor: `${BASE}snow_nor_gl_1k.jpg`,
-    snowRough: `${BASE}snow_rough_1k.jpg`,
-    planks: `${BASE}planks_diff_1k.jpg`,
-    planksNor: `${BASE}planks_nor_gl_1k.jpg`,
-    twigs: `${BASE}fir_twigs_diff_1k.jpg`,
-    twigsAlpha: `${BASE}fir_twigs_alpha_1k.jpg`,
-    asphaltNor: `${SHARED}asphalt_nor_gl_1k.jpg`,
-    bark: `${SHARED}bark_diff_1k.jpg`,
+  const textures = usePictures({
+    snowDiff: 'snow/snow_diff',
+    snowNor: 'snow/snow_nor',
+    snowRough: 'snow/snow_rough',
+    planks: 'snow/planks_diff',
+    planksNor: 'snow/planks_nor',
+    twigs: 'snow/twigs_diff',
+    twigsAlpha: 'snow/twigs_alpha',
+    asphaltNor: 'shared/asphalt_nor',
+    bark: 'shared/bark_diff',
   });
   const snowCount = quality?.level === 'low' ? 900 : quality?.level === 'medium' ? 1800 : 2800;
   return (
     <group>
       <fog attach="fog" args={['#b9c7d6', 55, 330]} />
-      <VenueEnvironment files={`${BASE}passendorf_snow_2k.hdr`} background environmentIntensity={0.9} backgroundIntensity={0.95} />
+      <Sky picture="snow/sky" light={0.9} brightness={0.95} />
       <VenueSun quality={quality} direction={SUN_DIR} intensity={2.3} color="#ffe6cc" />
       <OccluderFadeDriver />
       <Mountains />

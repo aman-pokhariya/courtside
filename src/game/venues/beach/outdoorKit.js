@@ -1,14 +1,9 @@
 // Small toolkit shared by the outdoor venues built here (beach + canyon):
-//   - SkyDome: a real HDR photo as sky AND lighting, with the sun's hot spot
-//     clamped out of the lighting copy, so the one shadow-casting VenueSun
-//     provides the direct sunlight and the player's shadow stays clearly
-//     visible (otherwise the photo's sun would light the shadow too).
 //   - usePbrSet: loads a diffuse / normal / roughness texture set (Poly Haven).
 //   - procedural textures (water normals, palm bark, fronds...).
-import { useLoader, useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import * as THREE from 'three';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { usePictures } from '../../loading/pictures.js';
 
 export function seededRandom(seed = 1) {
   let state = Math.floor(seed * 9973) % 2147483647 || 1;
@@ -27,110 +22,16 @@ export function skyRotationFor(imgAzimuthDeg, worldDirection) {
   return THREE.MathUtils.degToRad(imgAzimuthDeg) - Math.atan2(z, x);
 }
 
-function clampHdrTexture(source, maxLuminance) {
-  const { data, width, height } = source.image;
-  const isHalf = data instanceof Uint16Array;
-  const out = data.slice();
-  const read = isHalf ? THREE.DataUtils.fromHalfFloat : (v) => v;
-  const write = isHalf ? THREE.DataUtils.toHalfFloat : (v) => v;
-  for (let i = 0; i < out.length; i += 4) {
-    const r = read(out[i]);
-    const g = read(out[i + 1]);
-    const b = read(out[i + 2]);
-    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    if (lum > maxLuminance) {
-      const k = maxLuminance / lum;
-      out[i] = write(r * k);
-      out[i + 1] = write(g * k);
-      out[i + 2] = write(b * k);
-    }
-  }
-  const texture = new THREE.DataTexture(out, width, height, source.format, source.type);
-  texture.mapping = THREE.EquirectangularReflectionMapping;
-  texture.colorSpace = source.colorSpace;
-  texture.flipY = source.flipY;
-  texture.minFilter = source.minFilter;
-  texture.magFilter = source.magFilter;
-  texture.generateMipmaps = false;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-// HDR photo as background + image-based lighting.
-//   url               /venues/<id>/sky_2k.hdr
-//   rotationY         from skyRotationFor()
-//   clampLuminance    sun hot spot clamp for the LIGHTING copy (background keeps the real sun)
-export function SkyDome({
-  url,
-  rotationY = 0,
-  clampLuminance = 20,
-  environmentIntensity = 1,
-  backgroundIntensity = 1,
-  backgroundBlurriness = 0,
-}) {
-  const source = useLoader(HDRLoader, url);
-  const scene = useThree((state) => state.scene);
-  const lighting = useMemo(() => {
-    source.mapping = THREE.EquirectangularReflectionMapping;
-    return clampLuminance ? clampHdrTexture(source, clampLuminance) : source;
-  }, [source, clampLuminance]);
-
-  useLayoutEffect(() => () => {
-    if (lighting !== source) lighting.dispose();
-  }, [lighting, source]);
-
-  useLayoutEffect(() => {
-    const previous = {
-      background: scene.background,
-      environment: scene.environment,
-      backgroundIntensity: scene.backgroundIntensity,
-      backgroundBlurriness: scene.backgroundBlurriness,
-      environmentIntensity: scene.environmentIntensity,
-      backgroundRotation: scene.backgroundRotation.clone(),
-      environmentRotation: scene.environmentRotation.clone(),
-    };
-    scene.background = source;
-    scene.environment = lighting;
-    scene.backgroundIntensity = backgroundIntensity;
-    scene.backgroundBlurriness = backgroundBlurriness;
-    scene.environmentIntensity = environmentIntensity;
-    scene.backgroundRotation.set(0, rotationY, 0);
-    scene.environmentRotation.set(0, rotationY, 0);
-    return () => {
-      scene.background = previous.background;
-      scene.environment = previous.environment;
-      scene.backgroundIntensity = previous.backgroundIntensity;
-      scene.backgroundBlurriness = previous.backgroundBlurriness;
-      scene.environmentIntensity = previous.environmentIntensity;
-      scene.backgroundRotation.copy(previous.backgroundRotation);
-      scene.environmentRotation.copy(previous.environmentRotation);
-    };
-  }, [scene, source, lighting, rotationY, environmentIntensity, backgroundIntensity, backgroundBlurriness]);
-
-  return null;
-}
-
-// Loads a PBR texture set. paths: { map, normalMap, roughnessMap } (any subset).
-// repeat: [u, v] tiling. Returns material-ready props (with the same objects every render).
-export function usePbrSet(paths, repeat = [1, 1], { anisotropy = 8, normalScale = 1 } = {}) {
-  const keys = Object.keys(paths);
-  const textures = useLoader(THREE.TextureLoader, keys.map((key) => paths[key]));
+// Loads a PBR texture set. names: { map, normalMap, roughnessMap } (any subset),
+// see loading/pictures.js. repeat: [u, v] tiling. Returns material-ready props
+// (with the same objects every render).
+export function usePbrSet(names, repeat = [1, 1], { normalScale = 1 } = {}) {
+  const textures = usePictures(names);
   return useMemo(() => {
-    const props = {};
-    keys.forEach((key, index) => {
-      const texture = textures[index];
-      texture.wrapS = THREE.RepeatWrapping;
-      texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(repeat[0], repeat[1]);
-      texture.anisotropy = anisotropy;
-      texture.colorSpace = key === 'map' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      texture.needsUpdate = true;
-      props[key] = texture;
-    });
-    if (props.normalMap) props.normalScale = new THREE.Vector2(normalScale, normalScale);
-    return props;
+    for (const texture of Object.values(textures)) texture.repeat.set(repeat[0], repeat[1]);
+    return textures.normalMap ? { ...textures, normalScale: new THREE.Vector2(normalScale, normalScale) } : textures;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...textures, repeat[0], repeat[1], anisotropy, normalScale]);
+  }, [textures, repeat[0], repeat[1], normalScale]);
 }
 
 // A tileable normal map made of many small sine ripples (for water).
@@ -149,7 +50,7 @@ export function makeRippleNormalTexture(size = 512, seed = 3, waves = 28) {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const image = ctx.createImageData(size, size);
   let maxSlope = 0;
   const slopes = new Float32Array(size * size * 2);
@@ -307,7 +208,7 @@ export function paintSlabCanvas({ slab = [30, 50.4], colors, sandDrift = 0.5, fa
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seededRandom(seed);
   ctx.save();
   ctx.scale(scale, scale);
@@ -431,7 +332,7 @@ export function addDetailMap(material, detailTexture, strength = 1, gain = 1.9) 
   return material;
 }
 
-// Same images, different tiling (useLoader caches textures by URL, so a set
+// Same images, different tiling (pictures are loaded once and shared, so a set
 // that needs another repeat must be cloned).
 export function cloneTextureSet(set, repeat) {
   const out = {};

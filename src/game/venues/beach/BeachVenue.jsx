@@ -4,20 +4,19 @@
 // houses, a lifeguard tower and umbrellas. The low sun throws long shadows.
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { publicUrl } from '../../publicUrl.js';
+import Sky from '../../loading/Sky.jsx';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 import BeachProps from './BeachProps.jsx';
 import { expandingGrid, sandHeight, symmetricMap, WATER_LEVEL } from './beachTerrain.js';
 import Ocean from './Ocean.jsx';
-import { addDetailMap, cloneTextureSet, paintSlabCanvas, SkyDome, skyRotationFor, usePbrSet } from './outdoorKit.js';
+import { addDetailMap, cloneTextureSet, paintSlabCanvas, skyRotationFor, usePbrSet } from './outdoorKit.js';
 import PalmTrees from './PalmTrees.jsx';
 
-const BASE = publicUrl('venues/beach');
 // Towards the sun: low in the north-west, over the sea (behind the north hoop, a bit left).
 const SUN_DIR = [-0.5, 0.29, -0.866];
-const SKY_SUN_AZIMUTH = 37.7; // where the sun is in sky_2k.hdr (measured)
+const SKY_SUN_AZIMUTH = 37.7; // where the sun is in the photo (measured)
 const SLAB = [30, 50.4];
 
 export const look = { exposure: 0.85, bloom: 0.32, bloomThreshold: 2.4, vignette: 0.5, contrast: 0.08, saturation: 0.1 };
@@ -46,7 +45,7 @@ function makeSandMaterial(pbr) {
 }
 
 function Sand({ quality }) {
-  const pbr = usePbrSet({ map: `${BASE}/sand_diff.jpg`, normalMap: `${BASE}/sand_nor.jpg`, roughnessMap: `${BASE}/sand_rough.jpg` }, [1, 1], { normalScale: 1.2 });
+  const pbr = usePbrSet({ map: 'beach/sand_diff', normalMap: 'beach/sand_nor', roughnessMap: 'beach/sand_rough' }, [1, 1], { normalScale: 1.2 });
   const material = useMemo(() => makeSandMaterial(pbr), [pbr]);
   const geometry = useMemo(() => {
     const seg = quality?.level === 'low' ? 150 : 220;
@@ -64,7 +63,7 @@ function Sand({ quality }) {
 }
 
 function CourtSlab({ quality }) {
-  const concrete = usePbrSet({ map: `${BASE}/court_diff.jpg`, normalMap: `${BASE}/court_nor.jpg`, roughnessMap: `${BASE}/court_rough.jpg` }, [10, 16.8], { normalScale: 0.9 });
+  const concrete = usePbrSet({ map: 'shared/court_diff', normalMap: 'shared/court_nor', roughnessMap: 'shared/court_rough' }, [10, 16.8], { normalScale: 0.9 });
   const sides = useMemo(() => cloneTextureSet(concrete, [10, 0.2]), [concrete]);
   const paint = useMemo(() => paintSlabCanvas({
     slab: SLAB,
@@ -109,13 +108,13 @@ const PALMS = [
 ];
 
 export default function BeachVenue({ quality, northNetPulseRef, southNetPulseRef }) {
-  const planks = usePbrSet({ map: `${BASE}/planks_diff.jpg`, normalMap: `${BASE}/planks_nor.jpg`, roughnessMap: `${BASE}/planks_rough.jpg` }, [1, 1]);
+  const planks = usePbrSet({ map: 'beach/planks_diff', normalMap: 'beach/planks_nor', roughnessMap: 'beach/planks_rough' }, [1, 1]);
   const fogColor = useMemo(() => new THREE.Color().setRGB(0.62, 0.48, 0.42, THREE.LinearSRGBColorSpace), []);
   const palms = useMemo(() => PALMS.map(([x, z, s, r]) => [x, z, s, r, sandHeight(x, z) - 0.05]), []);
   const rotationY = useMemo(() => skyRotationFor(SKY_SUN_AZIMUTH, SUN_DIR), []);
   return (
     <group>
-      <SkyDome url={`${BASE}/sky_2k.hdr`} rotationY={rotationY} clampLuminance={5} environmentIntensity={0.5} backgroundIntensity={0.8} />
+      <Sky picture="beach/sky" rotationY={rotationY} light={0.5} lightLimit={5} brightness={0.8} limit={60000} />
       <fogExp2 attach="fog" args={[fogColor, 0.00042]} />
       <VenueSun quality={quality} direction={SUN_DIR} intensity={11} color="#ffc289" softness={quality?.shadowSoftness ?? 2} />
 

@@ -193,7 +193,7 @@ export function getCourtLinesTexture(style = {}, res = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(W * res);
   canvas.height = Math.round(H * res);
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.scale(res, res);
   drawCourtLines(ctx, style);
   const texture = new THREE.CanvasTexture(canvas);

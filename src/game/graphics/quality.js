@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export const QUALITY_LEVELS = [
   { id: 'low', label: 'Low', hint: 'Old laptops & phones' },
   { id: 'medium', label: 'Medium', hint: 'Balanced' },
-  { id: 'high', label: 'High', hint: 'Recommended' },
+  { id: 'high', label: 'High', hint: 'Fast PCs' },
   { id: 'ultra', label: 'Ultra', hint: 'Gaming PCs' },
 ];
 
@@ -32,12 +32,12 @@ const TABLE = {
   low: {
     dpr: [1, 1], shadows: false, shadowMapSize: 1024, sunExtent: 10, shadowSoftness: 1.5, contactShadows: true,
     postfx: false, ao: false, aoHalfRes: true, bloomIntensity: 0, bloomThreshold: 1.1,
-    reflections: false, reflectorRes: 256, crowdDensity: 0.35, lightShafts: false, glass: false, filmGrain: false, envResolution: 128,
+    reflections: false, reflectorRes: 256, crowdDensity: 0.55, lightShafts: false, glass: false, filmGrain: false, envResolution: 128,
   },
   medium: {
     dpr: [1, 1.25], shadows: true, shadowMapSize: 2048, sunExtent: 12, shadowSoftness: 1.8, contactShadows: true,
     postfx: true, ao: false, aoHalfRes: true, bloomIntensity: 0.35, bloomThreshold: 1.0,
-    reflections: false, reflectorRes: 256, crowdDensity: 0.65, lightShafts: true, glass: false, filmGrain: false, envResolution: 256,
+    reflections: false, reflectorRes: 256, crowdDensity: 0.8, lightShafts: true, glass: false, filmGrain: false, envResolution: 256,
   },
   high: {
     dpr: [1, 1.5], shadows: true, shadowMapSize: 2048, sunExtent: 15, shadowSoftness: 2, contactShadows: true,

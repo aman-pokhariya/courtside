@@ -1,20 +1,21 @@
 # Venue asset credits
 
-Every HDR sky and photographic texture in `public/venues/` comes from **[Poly Haven](https://polyhaven.com)** and is released under **CC0** (public domain): free for any use, no attribution required. They're credited here anyway. Thank you, Poly Haven.
+Every sky and photographic texture in `public/venues/` comes from **[Poly Haven](https://polyhaven.com)** and is released under **CC0** (public domain): free for any use, no attribution required. They're credited here anyway. Thank you, Poly Haven.
 
-Some files were renamed when they were downloaded (e.g. `sky_2k.hdr`, `court_diff.jpg`). All of them are Poly Haven HDRIs or PBR texture sets (diffuse, normal, roughness), at 1k or 2k resolution.
+The files here are smaller copies of the originals. `scripts/pictures/README.md` explains how they were made, and which file belongs to which original.
 
-| Venue | HDR sky / lighting | Textures |
+| Venue | Sky / lighting | Textures |
 |---|---|---|
-| arena | Circus Arena (`circus_arena_1k.hdr`) | wood floor (`wood_*`) |
-| beach | a Poly Haven sunset sky (`sky_2k.hdr`) | sand, boardwalk planks, court concrete |
-| gully | Sunset Jhbcentral (`sunset_jhbcentral_1k.hdr`) | Cracked Concrete, Painted Plaster Wall, Rusted Shutter |
-| bridge | Urban Courtyard 02 (`urban_courtyard_02_2k.hdr`) | Asphalt 02, Concrete Wall 008 |
-| rooftop | Shanghai Bund (`shanghai_bund_1k.hdr`, sky crop `skyline_bund_4k.jpg`) | Concrete Floor 02, Rubber Tiles |
-| neon | Kloppenheim 07 Pure Sky (`kloppenheim_07_puresky_1k.hdr`) | Asphalt 02, Brick 4, Painted Metal Shutter |
-| park | Meadow 2 (`meadow_2_2k.hdr`) | asphalt, bark, grass, leaves |
-| gym | School Hall (`school_hall_1k.hdr`) | Old Wooden Floor 01, Concrete Block Wall |
-| canyon | a Poly Haven afternoon sky (`sky_2k.hdr`) | red rock, desert ground, court concrete |
-| snow | Passendorf Snow (`passendorf_snow_2k.hdr`) | snow, fir twigs, planks |
+| arena | made in code | wood floor |
+| beach | a sunset sky | sand, boardwalk planks |
+| gully | Sunset Jhbcentral | Cracked Concrete, Painted Plaster Wall, Rusted Shutter |
+| bridge | Urban Courtyard 02 | Concrete Wall 008 |
+| rooftop | Shanghai Bund (also the skyline) | Concrete Floor 02, Rubber Tiles |
+| neon | Kloppenheim 07 Pure Sky | Brick 4, Painted Metal Shutter |
+| park | Meadow 2 | grass, leaves |
+| gym | School Hall | Old Wooden Floor 01, Concrete Block Wall |
+| canyon | an afternoon sky | red rock, desert ground |
+| snow | Passendorf Snow | snow, fir twigs, planks |
+| shared by several courts | | Asphalt 02, court concrete, tree bark |
 
-Everything else (buildings, crowd, palm trees, rocks, signs, graffiti murals, neon signs, court paint, chain-link fences, hoops) is generated in code. All sign texts, school names and graffiti are made up; no real brands, teams or artists appear.
+The people in the stands are made from MakeHuman data (see `public/models/humans/CREDITS.md`). Everything else (the ball, buildings, palm trees, rocks, signs, graffiti murals, neon signs, court paint, chain-link fences, hoops) is generated in code. All sign texts, school names and graffiti are made up; no real brands, teams or artists appear.

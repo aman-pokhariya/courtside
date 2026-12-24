@@ -1,22 +1,16 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { AnimationMixer, Box3, Group, Texture, Vector3 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { AnimationMixer, Group, Vector3 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { AVATAR_REST } from '../src/game/characters/bodyBuild.js';
+import { loadModel } from '../src/game/characters/dev/loadForNode.mjs';
 import { PLAYER_ANIMATIONS, preparePlayerClip } from '../src/game/court/playerAnimations.js';
 import { createDribbleRig } from '../src/game/court/dribbleRig.js';
 import { advanceDribblePhase, createDribbleSample, sampleDribble } from '../src/game/court/dribbleMotion.js';
 
 // Exercise the shipped skeleton and animation data without a DOM or GPU.
-const loader = new GLTFLoader();
-loader.register(() => ({ name: 'TEST_SKIP_IMAGES', loadTexture: () => Promise.resolve(new Texture()) }));
-async function loadAsset(url) {
-  const bytes = await readFile(new URL(`../public${url}`, import.meta.url));
-  return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
-}
-const avatar = await loadAsset('/models/player.glb');
-const animationFiles = await Promise.all(PLAYER_ANIMATIONS.map(([, url]) => loadAsset(url)));
+const avatar = await loadModel('player.glb');
+const animationFiles = await Promise.all(PLAYER_ANIMATIONS.map(([, url]) => loadModel(url.split('/').at(-1))));
 
 for (const [index, [name]] of PLAYER_ANIMATIONS.entries()) {
   test(`${name}: binds to the shipped avatar, keeps Y bounce, removes X/Z drift without mutating the source`, () => {
@@ -94,10 +88,9 @@ test('the playable avatar reaches the ball during a push without shifting its an
     const model = clone(avatar.scene);
     const actor = new Group();
     actor.add(model);
-    const bounds = new Box3().setFromObject(model);
-    const scale = 1.88 / (bounds.max.y - bounds.min.y);
+    const scale = 1.88 / (AVATAR_REST.top - AVATAR_REST.bottom);
     model.scale.setScalar(scale);
-    model.position.y = -bounds.min.y * scale;
+    model.position.y = -AVATAR_REST.bottom * scale;
 
     const name = PLAYER_ANIMATIONS[index][0];
     const source = animationFiles[index];

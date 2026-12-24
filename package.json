@@ -1,8 +1,8 @@
 {
   "name": "courtside-legends",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "private": true,
-  "description": "Courtside Legends: a 3D basketball game in the browser. Pick a legend, choose a mode and shoot for the record.",
+  "description": "Courtside Legends: a 3D basketball game in the browser. Pick a legend and play 1 on 1, 3 on 3 or for the record.",
   "type": "module",
   "engines": {
     "node": ">=22.12"

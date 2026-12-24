@@ -1,8 +1,8 @@
 import { Vector3 } from 'three';
 
 // Values that change every frame. React state would re-render 60 times a
-// second, so per-frame data lives in this plain object instead. The player
-// controller WRITES it; effects, camera and HUD code only READ it
+// second, so per-frame data lives in this plain object instead. The court
+// (play/Court.js) WRITES it; effects, venues and HUD code only READ it
 // (except camera.trauma, which effects may add to for screen shake).
 export const live = {
   ball: {
@@ -12,12 +12,14 @@ export const live = {
     held: true,           // dribbling / in the hands
     onFire: false,        // 3+ makes in a row
   },
+  // The player you control.
   player: {
     position: new Vector3(0, 0, 8),
     yaw: 0,
     speed: 0,
     heightM: 1.88,
   },
+  players: [],            // everyone on the court (play/Player.js)
   camera: {
     trauma: 0,            // 0..1; add to it for screen shake, it decays by itself
   },

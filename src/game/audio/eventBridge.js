@@ -41,8 +41,9 @@ function onShotResult(shot) {
     sfx.rim(0.45); // rattled around and in
     setTimeout(swishOnce, 90);
   }
+  // Home fans don't cheer much for the others.
   const level = Math.min(1, 0.35 + (points - 2) * 0.2 + (shot.deep ? 0.25 : 0)
-    + Math.min(0.3, (shot.streak ?? 0) * 0.06) + (shot.perfect ? 0.1 : 0));
+    + Math.min(0.3, (shot.streak ?? 0) * 0.06) + (shot.perfect ? 0.1 : 0)) * (shot.yours === false ? 0.6 : 1);
   setTimeout(() => sfx.cheer(level), 120);
 
   // The announcer speaks on big moments only, so it never gets annoying.
@@ -70,8 +71,11 @@ export function installAudioEventBridge() {
   const offs = [
     gameEvents.on('shot:result', onShotResult),
     gameEvents.on('shot:release', (release) => {
-      if (release.grade === 'perfect') sfx.perfectRelease();
+      if (release.grade === 'perfect' && release.mine) sfx.perfectRelease();
     }),
+    gameEvents.on('shot:leave', () => sfx.release()),
+    gameEvents.on('ball:dribble', ({ strength }) => sfx.dribble(strength)),
+    gameEvents.on('shoe:squeak', () => sfx.shoeSqueak()),
     gameEvents.on('rim:hit', (hit) => sfx.rim(hit.strength ?? 0.7)),
     gameEvents.on('backboard:hit', (hit) => sfx.backboard(hit.strength ?? 0.7)),
     gameEvents.on('ball:bounce', (hit) => sfx.bounce(hit.strength ?? 0.6)),
@@ -96,9 +100,23 @@ export function installAudioEventBridge() {
       if (secondsLeft > 0 && secondsLeft <= 5) sfx.tick(secondsLeft <= 3);
     }),
     gameEvents.on('game:buzzer', () => sfx.buzzer()),
+    gameEvents.on('match:call', ({ kind }) => {
+      if (kind === 'letter') setTimeout(() => sfx.groan(), 250);
+      if (kind === 'their-letter') setTimeout(() => sfx.cheer(0.7), 250);
+      if (kind === 'steal' || kind === 'block') {
+        sfx.bounce(1); // the slap
+        setTimeout(() => sfx.cheer(kind === 'block' ? 0.9 : 0.6), 80);
+        if (Math.random() < 0.6) sfx.announce(kind === 'block' ? pick(['Blocked!', 'Get that out of here!', 'Not today!']) : pick(['Stolen!', 'Picked clean!']));
+      }
+      if (kind === 'clock') sfx.buzzer();
+      if (kind === 'their-steal' || kind === 'their-block') {
+        sfx.bounce(1);
+        setTimeout(() => sfx.groan(), 120);
+      }
+    }),
     gameEvents.on('game:over', (result) => {
       setTimeout(() => {
-        sfx.cheer(result.newRecord ? 1 : 0.45);
+        sfx.cheer(result.newRecord || result.won ? 1 : 0.45);
         if (result.newRecord) sfx.announce('New record!', true);
       }, 700);
     }),

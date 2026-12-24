@@ -2,11 +2,12 @@
 // ratings and signature ability on the right.
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { getOverall, ROSTER } from '../characters/roster.js';
+import { loadPreview, venueAhead } from '../loading/ahead.js';
 import { gameEvents } from '../state/events.js';
 import { store, useGameStore } from '../state/store.js';
 import { MenuBackdrop } from './TitleScreen.jsx';
 
-const CharacterPreview = lazy(() => import('../characters/CharacterPreview.jsx'));
+const CharacterPreview = lazy(loadPreview);
 
 const STAT_LABELS = [
   ['three', '3-POINT'], ['mid', 'MID-RANGE'], ['inside', 'INSIDE'], ['dunk', 'DUNK'],
@@ -30,6 +31,8 @@ export default function CharacterSelect() {
   const [index, setIndex] = useState(() => Math.max(0, ROSTER.findIndex((p) => p.id === savedId)));
   const [closeUp, setCloseUp] = useState(false);
   const player = ROSTER[index];
+  // Most people play where they played last time.
+  useEffect(() => { venueAhead(store.get().venueId); }, []);
 
   const choose = (i) => {
     setIndex(i);
@@ -88,8 +91,8 @@ export default function CharacterSelect() {
               style={{ background: `linear-gradient(150deg, ${p.kit.jersey}, ${p.kit.jersey}cc 55%, ${p.kit.trim}aa)`, '--glow': p.accent }}
               aria-pressed={i === index}
             >
-              {/* dark fade so white kits (Iverson, Bird) keep readable text */}
-              <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/10" />
+              {/* A dark fade behind the white text, stronger on white kits (Iverson, Bird). */}
+              <span className={`absolute inset-0 bg-gradient-to-t from-black/75 ${p.kit.jersey === '#ffffff' ? 'via-black/50 to-black/55' : 'via-black/30 to-black/10'}`} />
               <span className="absolute -top-2 -right-1 font-display text-6xl leading-none opacity-30" style={{ color: p.kit.number, WebkitTextStroke: '1px rgba(0,0,0,.35)' }}>{p.number}</span>
               <span className="relative block text-[10px] font-black tracking-widest text-white/90 [text-shadow:0_1px_4px_rgba(0,0,0,.8)]">{p.position} · OVR {getOverall(p.stats)}</span>
               <span className="relative mt-3 block font-display text-lg leading-tight text-white [text-shadow:0_2px_8px_rgba(0,0,0,.6)] sm:text-xl">{p.shortName}</span>

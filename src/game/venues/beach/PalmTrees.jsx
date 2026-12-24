@@ -11,7 +11,7 @@ function barkTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seededRandom(21);
   ctx.fillStyle = '#7a6a58';
   ctx.fillRect(0, 0, 128, 512);
@@ -38,7 +38,7 @@ function frondTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 1024;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seededRandom(33);
   ctx.clearRect(0, 0, 256, 1024);
   const leaflets = 70;

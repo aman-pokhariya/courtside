@@ -68,9 +68,33 @@ export function getShotZone(character, x, z, rim) {
   return { zone, distance, three };
 }
 
+// The same place for somebody who doesn't dunk from there.
+export function withoutDunk(spot) {
+  if (spot.zone !== 'dunk') return spot;
+  return { ...spot, zone: spot.distance <= 1.7 ? 'layup' : spot.distance <= PAINT_RANGE_M ? 'paint' : 'mid' };
+}
+
 export const ZONE_LABELS = {
   dunk: 'Dunk', layup: 'Layup', paint: 'Paint', mid: 'Mid-range', three: 'Three', deep: 'Logo range', heave: 'Half-court heave',
 };
+
+// A name for where a shot came from. The hoop is at the top, as on a drawing
+// board: the smaller x is the left side.
+const LAYUP_NAMES = { finger: 'Finger roll', reverse: 'Reverse layup', euro: 'Euro step', floater: 'Floater', power: 'Power layup' };
+export function describeShot({ x, z, zone, three, style, hoopId }) {
+  if (style) return LAYUP_NAMES[style];
+  if (zone === 'dunk') return 'Dunk';
+  const flip = hoopId === 'south' ? -1 : 1;
+  const [across, out] = [x * flip, z * flip + 18.8]; // metres beside and in front of the rim
+  const side = across < 0 ? 'left' : 'right';
+  const angle = (Math.atan2(Math.abs(across), out) * 180) / Math.PI; // 0 = straight on, 90 = from the side
+  if (zone === 'heave') return 'Half-court heave';
+  if (zone === 'deep') return 'Logo three';
+  if (three) return out < 2.6 ? `Three from the ${side} corner` : angle < 22 ? 'Three from the top' : `Three from the ${side} wing`;
+  if (angle < 14 && out > 4.6 && out < 6.6) return 'Free throw';
+  const range = zone === 'paint' ? 'Short jumper' : 'Mid-range jumper';
+  return angle < 14 ? `${range}, straight on` : angle > 68 ? `${range}, ${side} baseline` : `${range}, ${side} side`;
+}
 
 // ---- Shot meter -----------------------------------------------------------
 // The meter fills from 0 to 1 and back. Releasing inside the green window
@@ -79,14 +103,14 @@ export const METER_CENTER = 0.74;
 
 const BASE_WIDTH = { layup: 0.4, paint: 0.27, mid: 0.2, three: 0.16, deep: 0.1, heave: 0.05, dunk: 0.5 };
 
-function ratingFor(stats, zone) {
+export function ratingFor(stats, zone) {
   if (zone === 'mid') return stats.mid;
   if (zone === 'three' || zone === 'deep' || zone === 'heave') return stats.three;
   if (zone === 'dunk') return stats.dunk;
   return stats.inside;
 }
 
-// context: { clutch, onFire }
+// context: { clutch, onFire, ease: 1 = normal, less = harder }
 export function getGreenWindow(character, zone, context = {}) {
   const rating = ratingFor(character.stats, zone);
   let width = (BASE_WIDTH[zone] ?? 0.16) * (0.4 + (rating / 100) * 0.8);
@@ -95,6 +119,7 @@ export function getGreenWindow(character, zone, context = {}) {
   if (signature === 'high-release' && zone === 'mid') width *= 1.3;
   if (signature === 'mamba-mentality' && context.clutch) width *= 2;
   if (context.onFire) width *= 1.35;
+  width *= context.ease ?? 1;
   width = Math.min(0.5, Math.max(0.035, width));
   const perfect = Math.max(0.02, width * 0.28);
   return {
@@ -120,6 +145,10 @@ export function gradeRelease(power, window) {
   return power < window.start ? 'early' : 'late';
 }
 
+// How often a shot that just misses the green rolls in all the same. window.luck
+// can make it less (a defender in front of you).
+export const LUCK = 0.3;
+
 // Turns a graded release into what happens to the ball.
 // outcome: 'swish' | 'make' | 'rim-in' | 'rim-out' | 'short' | 'long'
 // random is injectable so tests are deterministic.
@@ -127,7 +156,7 @@ export function resolveShot(grade, power, window, random = Math.random) {
   if (grade === 'perfect') return { made: true, outcome: 'swish' };
   if (grade === 'good') return random() < 0.55 ? { made: true, outcome: 'swish' } : { made: true, outcome: 'make' };
   const miss = grade === 'early' ? window.start - power : power - window.end;
-  if (miss < 0.05) return random() < 0.3 ? { made: true, outcome: 'rim-in' } : { made: false, outcome: 'rim-out' };
+  if (miss < 0.05) return random() < (window.luck ?? LUCK) ? { made: true, outcome: 'rim-in' } : { made: false, outcome: 'rim-out' };
   return { made: false, outcome: grade === 'early' ? 'short' : 'long' };
 }
 

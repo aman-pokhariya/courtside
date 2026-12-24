@@ -1,4 +1,4 @@
-// Per-legend body proportions for the real human mesh in /models/player.glb.
+// Per-legend body proportions for the skeleton in /models/player.glb.
 //
 // The skeleton is Mixamo-style: every bone's +Y axis points along the bone
 // toward its child, so a child's position.y is the length of its parent's
@@ -14,6 +14,9 @@
 // Shoulder width moves the upper-arm joints outward along the collarbones.
 // Overall height is NOT handled here: the actor group is scaled by
 // heightM / 1.88 in the game.
+
+// Sole and crown of the body that the skeleton was made for, in metres.
+export const AVATAR_REST = { bottom: 0.0001, top: 1.8389 };
 
 // Small per-legend touches on top of the roster's build numbers.
 const BODY_TWEAKS = {

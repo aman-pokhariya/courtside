@@ -4,18 +4,17 @@
 // partly-cloudy afternoon sky (Poly Haven HDR) with distant haze.
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { publicUrl } from '../../publicUrl.js';
-import { addDetailMap, cloneTextureSet, fbm, makeNoise2D, makeRockGeometry, paintSlabCanvas, seededRandom, SkyDome, skyRotationFor, usePbrSet } from '../beach/outdoorKit.js';
+import Sky from '../../loading/Sky.jsx';
+import { addDetailMap, cloneTextureSet, fbm, makeNoise2D, makeRockGeometry, paintSlabCanvas, seededRandom, skyRotationFor, usePbrSet } from '../beach/outdoorKit.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 import { createCanyonMaterial } from './canyonMaterial.js';
 import { makeButteGeometry, makeMesaGeometry, mesaHeight, rimRadius, VALLEY_Y } from './canyonTerrain.js';
 
-const BASE = publicUrl('venues/canyon');
 // Towards the sun: afternoon sun high in the south-west (behind the usual camera, lighting the cliffs ahead).
 const SUN_DIR = [-0.384, 0.743, 0.548];
-const SKY_SUN_AZIMUTH = 34.3; // measured in sky_2k.hdr (48° elevation)
+const SKY_SUN_AZIMUTH = 34.3; // measured in the photo (48° elevation)
 const SLAB = [30, 50.4];
 
 export const look = { exposure: 0.92, bloom: 0.25, bloomThreshold: 2.6, vignette: 0.45, contrast: 0.08, saturation: 0.06 };
@@ -202,9 +201,9 @@ function Ramada() {
 
 export default function CanyonVenue({ quality, northNetPulseRef, southNetPulseRef }) {
   const level = quality?.level ?? 'high';
-  const ground = usePbrSet({ map: `${BASE}/ground_diff.jpg`, normalMap: `${BASE}/ground_nor.jpg`, roughnessMap: `${BASE}/ground_rough.jpg` }, [1, 1], { normalScale: 1.1 });
-  const rock = usePbrSet({ map: `${BASE}/rock_diff.jpg`, normalMap: `${BASE}/rock_nor.jpg` }, [1, 1]);
-  const concrete = usePbrSet({ map: `${BASE}/court_diff.jpg`, normalMap: `${BASE}/court_nor.jpg`, roughnessMap: `${BASE}/court_rough.jpg` }, [10, 16.8], { normalScale: 0.9 });
+  const ground = usePbrSet({ map: 'canyon/ground_diff', normalMap: 'canyon/ground_nor', roughnessMap: 'canyon/ground_rough' }, [1, 1], { normalScale: 1.1 });
+  const rock = usePbrSet({ map: 'canyon/rock_diff', normalMap: 'canyon/rock_nor' }, [1, 1]);
+  const concrete = usePbrSet({ map: 'shared/court_diff', normalMap: 'shared/court_nor', roughnessMap: 'shared/court_rough' }, [10, 16.8], { normalScale: 0.9 });
   const terrain = useMemo(() => createCanyonMaterial({ ground, rock, rockScale: 1 / 9 }), [ground, rock]);
   const butteMaterial = useMemo(() => createCanyonMaterial({ ground, rock, rockScale: 1 / 26 }), [ground, rock]);
   const boulderMaterial = useMemo(() => createCanyonMaterial({ ground, rock, rockScale: 1 / 2.2, sandOnTop: false }), [ground, rock]);
@@ -214,7 +213,7 @@ export default function CanyonVenue({ quality, northNetPulseRef, southNetPulseRe
 
   return (
     <group>
-      <SkyDome url={`${BASE}/sky_2k.hdr`} rotationY={rotationY} clampLuminance={8} environmentIntensity={0.75} backgroundIntensity={0.9} />
+      <Sky picture="canyon/sky" rotationY={rotationY} light={0.75} lightLimit={8} brightness={0.9} limit={60000} />
       <fogExp2 attach="fog" args={[fogColor, 0.00021]} />
       <VenueSun quality={quality} direction={SUN_DIR} intensity={8.5} color="#fff0dc" softness={quality?.shadowSoftness ?? 2} />
 

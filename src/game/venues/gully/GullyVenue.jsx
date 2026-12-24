@@ -8,13 +8,12 @@
 // Sky + lighting: "sunset_jhbcentral" HDRI (Poly Haven, CC0), rotated so its
 // low sun comes down the square from the south-west, matching the sun light.
 // Buildings that get between the camera and your player dissolve.
-import { useTexture } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { publicUrl } from '../../publicUrl.js';
+import { usePictures } from '../../loading/pictures.js';
+import Sky from '../../loading/Sky.jsx';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
-import VenueEnvironment from '../shared/VenueEnvironment.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 import { buildGully } from './gullyScene.js';
 import { getChalkWicketTexture, getPuddleTexture, getSignAtlas } from './gullyTextures.js';
@@ -22,23 +21,22 @@ import { configureTexture, createFadeUniform, patchStreetMaterial, useOccluderFa
 
 export const look = { exposure: 1.0, bloom: 0.55, contrast: 0.06, saturation: 0.06 };
 
-const BASE = publicUrl('venues/gully/');
 // Sun: low (21°) from the south-west, down the square. The HDRI's own sun
 // (u = 0.611, 7.7° up) is spun to the same compass direction.
 const SUN_DIR = [-0.45, 0.36, 0.82];
-const HDRI_ROTATION = -1.377;
+const SKY_ROTATION = -1.377;
 const FOG = '#d4b8a3';
 
 function useGullyMaterials(fade) {
-  const tex = useTexture({
-    plasterMap: `${BASE}painted_plaster_wall_diff_1k.jpg`,
-    plasterNormal: `${BASE}painted_plaster_wall_nor_gl_1k.jpg`,
-    plasterRough: `${BASE}painted_plaster_wall_rough_1k.jpg`,
-    concreteMap: `${BASE}cracked_concrete_diff_1k.jpg`,
-    concreteNormal: `${BASE}cracked_concrete_nor_gl_1k.jpg`,
-    concreteRough: `${BASE}cracked_concrete_rough_1k.jpg`,
-    shutterMap: `${BASE}rusted_shutter_diff_1k.jpg`,
-    shutterNormal: `${BASE}rusted_shutter_nor_gl_1k.jpg`,
+  const tex = usePictures({
+    plasterMap: 'gully/plaster_diff',
+    plasterNormal: 'gully/plaster_nor',
+    plasterRough: 'gully/plaster_rough',
+    concreteMap: 'gully/concrete_diff',
+    concreteNormal: 'gully/concrete_nor',
+    concreteRough: 'gully/concrete_rough',
+    shutterMap: 'gully/shutter_diff',
+    shutterNormal: 'gully/shutter_nor',
   });
   return useMemo(() => {
     for (const [key, t] of Object.entries(tex)) configureTexture(t, { srgb: key.endsWith('Map') });
@@ -70,7 +68,7 @@ function getWallShadeTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 4;
   canvas.height = 64;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const g = ctx.createLinearGradient(0, 0, 0, 64);
   g.addColorStop(0, 'rgba(255,255,255,1)');
   g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
@@ -144,14 +142,7 @@ export default function GullyVenue({ quality, northNetPulseRef, southNetPulseRef
   return (
     <group>
       <fog attach="fog" args={[FOG, 55, 210]} />
-      <VenueEnvironment
-        files={`${BASE}sunset_jhbcentral_1k.hdr`}
-        background
-        environmentIntensity={0.62}
-        backgroundIntensity={0.92}
-        backgroundBlurriness={0.02}
-        rotationY={HDRI_ROTATION}
-      />
+      <Sky picture="gully/sky" light={0.62} brightness={0.92} blur={0.02} rotationY={SKY_ROTATION} />
       <VenueSun quality={quality} direction={SUN_DIR} intensity={3.1} color="#ffb36b" softness={2.2} />
       <hemisphereLight args={['#ffd2b0', '#4a3a30', 0.18]} />
       {scene.lights.map((light, i) => (

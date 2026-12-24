@@ -10,13 +10,12 @@
 // on the court, not only near the player.
 // The deck and the pillars dissolve when they get between the camera and
 // your player (Sky Cam looks down through the deck).
-import { useTexture } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { publicUrl } from '../../publicUrl.js';
+import { usePictures } from '../../loading/pictures.js';
+import Sky from '../../loading/Sky.jsx';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
-import VenueEnvironment from '../shared/VenueEnvironment.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 import { getPuddleTexture } from '../gully/gullyTextures.js';
 import { boxGeo, configureTexture, createFadeUniform, PartBucket, patchStreetMaterial, placed, remapUV, rodGeo, seeded, useOccluderFade } from '../gully/streetKit.js';
@@ -24,7 +23,6 @@ import { getChainLinkTexture, getCourtPaintTexture, getGraffitiAtlas, muralCellU
 
 export const look = { exposure: 1.05, bloom: 0.4, contrast: 0.08, saturation: -0.03 };
 
-const BASE = publicUrl('venues/bridge/');
 const SUN_DIR = [0.5, 0.66, 0.56];
 const FOG = '#9ba4ad';
 
@@ -121,13 +119,13 @@ function buildBridge() {
 }
 
 function useBridgeMaterials(fade) {
-  const tex = useTexture({
-    asphaltMap: `${BASE}asphalt_02_diff_1k.jpg`,
-    asphaltNormal: `${BASE}asphalt_02_nor_gl_1k.jpg`,
-    asphaltRough: `${BASE}asphalt_02_rough_1k.jpg`,
-    concreteMap: `${BASE}concrete_wall_008_diff_1k.jpg`,
-    concreteNormal: `${BASE}concrete_wall_008_nor_gl_1k.jpg`,
-    concreteRough: `${BASE}concrete_wall_008_rough_1k.jpg`,
+  const tex = usePictures({
+    asphaltMap: 'shared/asphalt_diff',
+    asphaltNormal: 'shared/asphalt_nor',
+    asphaltRough: 'shared/asphalt_rough',
+    concreteMap: 'bridge/concrete_diff',
+    concreteNormal: 'bridge/concrete_nor',
+    concreteRough: 'bridge/concrete_rough',
   });
   return useMemo(() => {
     for (const [key, t] of Object.entries(tex)) configureTexture(t, { srgb: key.endsWith('Map') });
@@ -258,7 +256,7 @@ export default function BridgeVenue({ quality, northNetPulseRef, southNetPulseRe
   return (
     <group>
       <fog attach="fog" args={[FOG, 60, 260]} />
-      <VenueEnvironment files={`${BASE}urban_courtyard_02_2k.hdr`} background environmentIntensity={0.85} backgroundIntensity={0.95} rotationY={0.6} />
+      <Sky picture="bridge/sky" light={0.85} brightness={0.95} rotationY={0.6} />
       {/* Fixed shadow box: the deck's shadow must be right on the whole court */}
       <VenueSun quality={quality} mode="fixed" bounds={[-18, 18, -28, 28]} height={13.6} direction={SUN_DIR} intensity={2.7} color="#fff1dc" softness={2} />
       <hemisphereLight args={['#cfd6de', '#3a3631', 0.22]} />

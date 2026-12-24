@@ -1,9 +1,9 @@
 // Dev-only (node): how long one frame of cloth takes for each legend.
 //   node src/game/characters/dev/clothBench.mjs [legend]
 import { ROSTER } from '../roster.js';
-import { dressInNode, loadAvatar, loadHumanFiles } from './loadForNode.mjs';
+import { dressInNode, loadHumanFiles, loadModel } from './loadForNode.mjs';
 
-await loadAvatar();
+await loadModel('player.glb');
 for (const legend of ROSTER.filter((r) => !process.argv[2] || r.id === process.argv[2])) {
   await loadHumanFiles(legend.id);
   const t0 = performance.now();

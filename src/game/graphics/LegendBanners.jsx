@@ -9,7 +9,7 @@ function bannerTexture(player) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const { jersey, trim, number } = player.kit;
   const base = jersey.toLowerCase() === '#ffffff' ? trim : jersey;
   const ink = number.toLowerCase() === base.toLowerCase() ? '#ffffff' : number;

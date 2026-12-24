@@ -1,31 +1,24 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { AnimationMixer, Box3, Group, Texture, Vector3 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { AnimationMixer, Group, Vector3 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { AVATAR_REST } from '../src/game/characters/bodyBuild.js';
+import { loadModel } from '../src/game/characters/dev/loadForNode.mjs';
 import { preparePlayerClip } from '../src/game/court/playerAnimations.js';
 import { createShotRig } from '../src/game/court/shotRig.js';
 import { createShotPose, getShotOrigin, sampleShotGather, sampleShotRelease, SHOT_GATHER_SECONDS, SHOT_LAND_SECONDS, SHOT_POSE_END, SHOT_RELEASE_SECONDS } from '../src/game/court/shotMotion.js';
 import { PLAY_BALL_RADIUS } from '../src/game/court/dribbleMotion.js';
 
-const loader = new GLTFLoader();
-loader.register(() => ({ name: 'TEST_SKIP_IMAGES', loadTexture: () => Promise.resolve(new Texture()) }));
-async function loadAsset(name) {
-  const bytes = await readFile(new URL(`../public/models/${name}`, import.meta.url));
-  return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
-}
 
 test('shot pose holds the ball with two hands, plants the feet and releases from the shooting hand', async () => {
-  const [avatar, idle] = await Promise.all([loadAsset('player.glb'), loadAsset('anim-idle.glb')]);
+  const [avatar, idle] = await Promise.all([loadModel('player.glb'), loadModel('anim-idle.glb')]);
   const actor = new Group();
   const model = clone(avatar.scene);
   actor.add(model);
-  const bounds = new Box3().setFromObject(model);
-  const scale = 1.88 / (bounds.max.y - bounds.min.y);
+  const scale = 1.88 / (AVATAR_REST.top - AVATAR_REST.bottom);
   const rig = createShotRig(model);
   model.scale.setScalar(scale);
-  model.position.y = -bounds.min.y * scale;
+  model.position.y = -AVATAR_REST.bottom * scale;
   actor.position.set(7, 0, -5);
   actor.rotation.y = -1.48;
   const mixer = new AnimationMixer(model);

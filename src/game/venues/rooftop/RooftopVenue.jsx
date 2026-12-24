@@ -12,15 +12,14 @@
 // Only VenueSun casts shadows (the floodlights are shadowless spots), so the
 // player and ball keep one crisp shadow. Scenery that gets between the camera
 // and the player (water tower, bulkhead) fades out.
-import { useTexture } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { publicUrl } from '../../publicUrl.js';
+import { usePictures } from '../../loading/pictures.js';
+import Sky from '../../loading/Sky.jsx';
 import { live } from '../../state/live.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
-import VenueEnvironment from '../shared/VenueEnvironment.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 import {
   createCityGlowTexture,
@@ -38,7 +37,6 @@ export const look = { exposure: 1.05, bloom: 0.6, bloomThreshold: 0.78, vignette
 const ROOF = { halfX: 26, halfZ: 36 };   // roof deck edge (the parapet sits here)
 const STREET_Y = -118;                    // street level far below
 const FOG_COLOR = '#1f1d33';
-const BASE = publicUrl('venues/rooftop/');
 
 // The camera normally stops at 220 m; the skyline needs a few kilometres.
 function useFarCamera(far) {
@@ -63,7 +61,7 @@ const SKY_PHI_START = 2.117;
 
 function SkyDome() {
   const groupRef = useRef(null);
-  const source = useTexture(`${BASE}skyline_bund_4k.jpg`);
+  const [source] = usePictures(['rooftop/skyline']);
   const map = useMemo(() => {
     const t = source.clone();
     t.colorSpace = THREE.SRGBColorSpace;
@@ -247,7 +245,7 @@ function createCourtColorTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = W * pxPerM;
   canvas.height = L * pxPerM;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const X = (m) => (m + W / 2) * pxPerM;
   const Z = (m) => (m + L / 2) * pxPerM;
   ctx.fillStyle = '#30343b';
@@ -293,12 +291,8 @@ function createCourtColorTexture() {
 }
 
 function RoofDeck() {
-  const [tileNor, tileRough, conDiff, conNor, conRough] = useTexture([
-    `${BASE}rubber_tiles_nor_gl_1k.jpg`,
-    `${BASE}rubber_tiles_rough_1k.jpg`,
-    `${BASE}concrete_floor_02_diff_1k.jpg`,
-    `${BASE}concrete_floor_02_nor_gl_1k.jpg`,
-    `${BASE}concrete_floor_02_rough_1k.jpg`,
+  const [tileNor, tileRough, conDiff, conNor, conRough] = usePictures([
+    'rooftop/tiles_nor', 'rooftop/tiles_rough', 'rooftop/concrete_diff', 'rooftop/concrete_nor', 'rooftop/concrete_rough',
   ]);
   const court = useMemo(createCourtColorTexture, []);
   const maps = useMemo(() => {
@@ -493,7 +487,7 @@ function createStaveTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seededRandom(0.28);
   const staves = 48;
   for (let i = 0; i < staves; i += 1) {
@@ -566,7 +560,7 @@ function createSignTexture(text, fg = '#f4f1e8', bg = '#1b3a5c') {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 128);
   ctx.strokeStyle = fg;
@@ -675,7 +669,7 @@ export default function RooftopVenue({ quality, northNetPulseRef, southNetPulseR
       <fogExp2 attach="fog" args={[FOG_COLOR, 0.0015]} />
 
       {/* Real light from the city photo (reflections in rim, ball, glass) */}
-      <VenueEnvironment files={`${BASE}shanghai_bund_1k.hdr`} background={false} environmentIntensity={0.55} rotationY={2.12} />
+      <Sky picture="rooftop/sky" light={0.55} brightness={0} rotationY={2.12} />
       <hemisphereLight args={['#5b5f92', '#1c1813', 0.32]} />
       {/* Key light: the floodlights' combined throw, from the north-east */}
       <VenueSun quality={quality} direction={[0.5, 1.25, -0.55]} intensity={1.7} color="#e6edff" softness={3} />

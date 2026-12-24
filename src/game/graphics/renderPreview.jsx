@@ -9,7 +9,7 @@ import CourtLines from '../venues/shared/CourtLines.jsx';
 import Hoop from '../venues/shared/Hoop.jsx';
 import VenueSun from '../venues/shared/VenueSun.jsx';
 import { live } from '../state/live.js';
-import PlayerGrounding from './PlayerGrounding.jsx';
+import { BallShadow } from './ContactShadows.jsx';
 import PostFx from './PostFx.jsx';
 import { getCanvasProps, getQualityConfig } from './quality.js';
 import { Environment, Lightformer } from '@react-three/drei';
@@ -42,7 +42,6 @@ function Studio() {
 function Scene() {
   if (view === 'ball') {
     live.ball.position.set(0, 0.12, 0);
-    live.player.position.set(50, 0, 50);
     return (
       <>
         <Studio />
@@ -51,8 +50,8 @@ function Scene() {
           <planeGeometry args={[10, 10]} />
           <meshStandardMaterial color="#8a6a4a" roughness={0.6} />
         </mesh>
-        <group position={[0, 0.12, 0]} rotation={[0.3, 0.6, 0]}><BasketballMesh tier={2} radius={0.12} /></group>
-        <PlayerGrounding level={level} />
+        <group position={[0, 0.12, 0]} rotation={[0.3, 0.6, 0]}><BasketballMesh radius={0.12} /></group>
+        <BallShadow level={level} />
       </>
     );
   }
@@ -74,8 +73,8 @@ function Scene() {
           <Hoop hoop={HOOPS[0]} netPulseRef={{ current: 0 }} quality={quality} variant={v.variant} net={v.net} />
         </group>
       ))}
-      <group position={[0.6, 0.12, -14.5]}><BasketballMesh tier={2} radius={0.12} /></group>
-      <PlayerGrounding level={level} />
+      <group position={[0.6, 0.12, -14.5]}><BasketballMesh radius={0.12} /></group>
+      <BallShadow level={level} />
     </>
   );
 }

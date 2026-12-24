@@ -1,4 +1,4 @@
-# How the players are made
+# How the players and the crowd are made
 
 The game never runs these scripts. They made the files in `public/models/humans/`, and you only need them if you want to change a body or a face.
 
@@ -6,7 +6,7 @@ The game never runs these scripts. They made the files in `public/models/humans/
 
 You need Node 22 or newer, and Python 3 with Pillow and numpy (`pip install pillow numpy`).
 
-1. **Get the source files** (about 21 MB, once). Put them outside the project:
+1. **Get the source files** (about 65 MB, once). Put them outside the project:
 
    ```
    node scripts/humans/fetch-sources.mjs C:/humans-source
@@ -29,6 +29,25 @@ You need Node 22 or newer, and Python 3 with Pillow and numpy (`pip install pill
 To see the result, run `npm run dev`, choose the legend and press `F` for the face close-up. For several faces side by side, open
 `http://localhost:5190/src/game/characters/dev/stage.html?cells=curry:face:0.3,kobe:face:0.3&cols=2`.
 
+## Change the crowd
+
+The stands are filled with sixteen different people: a student, a grandma, a boss, a dancer and so on. They are described in `crowd/kinds.mjs` (age, height, weight, hair, beard), and what they do is in `crowd/moves.mjs`. After a change:
+
+```
+node scripts/humans/crowd/build.mjs C:/humans-source
+```
+
+It takes about a minute and writes `crowd.bin` (all bodies and moves) and two pictures: `crowd-faces.webp` and `crowd-clothes.webp`. To look at the people, run `npm run dev` and open
+`http://localhost:5190/src/game/crowd/dev/crowd.html?view=kinds&move=cheer`.
+
+How 3,000 people fit into a game that also has to run on a laptop:
+
+1. Everybody shares one simple body with 600 points. A player has about 20,000.
+2. While the court loads, `src/game/crowd/bake.js` works out where all 600 points are in each of 106 poses, for all sixteen people. It writes the places into a "picture" in the memory of the graphics card.
+3. After that, the graphics card only looks up places in that picture. The program just says "person 812 starts to clap now".
+4. People further away get bodies with fewer triangles: 1,145, then 447, then 157.
+5. Shirts, trousers, hair and skin get their colours while they are drawn, so no two people next to each other look the same.
+
 ## What each file does
 
 | File | Job |
@@ -46,6 +65,13 @@ To see the result, run `npm run dev`, choose the legend and press `F` for the fa
 | `bake-skin.mjs` | Paints the skin, hair by hair |
 | `bake-shared.mjs` | Pictures all legends share: pores, hair tiles, eyes |
 | `images.mjs`, `encode.py`, `pack.mjs` | Write the picture and `.bin` files |
+| `slim-avatar.mjs` | Makes `player.glb` (the skeleton and the shoes) from the original avatar file |
+| `crowd/kinds.mjs` | Who sits in the stands |
+| `crowd/body.mjs`, `crowd/people.mjs` | The bodies, and the clothes that hang on them |
+| `crowd/hair.mjs`, `crowd/pictures.mjs` | Hair and hats; faces and clothes |
+| `crowd/puppet.mjs`, `crowd/moves.mjs` | Moves arms and legs like a puppet: sit, talk, clap, jump up, wave |
+| `crowd/reduce.mjs`, `crowd/draw.mjs` | Fewer triangles without losing the shape; draws a body into a picture |
+| `crowd/build.mjs` | Puts everything together and writes the three crowd files |
 
 ## Where the source files come from
 

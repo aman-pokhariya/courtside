@@ -28,7 +28,7 @@ function stripeTexture(colors, stripes = 8) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 32;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   for (let i = 0; i < stripes; i += 1) {
     ctx.fillStyle = colors[i % colors.length];
     ctx.fillRect((i * 256) / stripes, 0, 256 / stripes + 1, 32);
@@ -44,11 +44,11 @@ function facadeTexture(seed, wall, trim) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const emissive = document.createElement('canvas');
   emissive.width = 256;
   emissive.height = 256;
-  const ectx = emissive.getContext('2d');
+  const ectx = emissive.getContext('2d', { willReadFrequently: true });
   ectx.fillStyle = '#000';
   ectx.fillRect(0, 0, 256, 256);
   const rand = seededRandom(seed);
@@ -313,7 +313,7 @@ function VolleyballNet() {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 64;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.strokeStyle = '#f2f2ee';
     ctx.lineWidth = 2;
     for (let x = 0; x <= 512; x += 8) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 64); ctx.stroke(); }

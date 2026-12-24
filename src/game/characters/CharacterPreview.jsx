@@ -3,18 +3,14 @@
 // every few seconds the legend plays their signature celebration.
 // The camera stands still, so taller legends really do look taller, except in
 // the close-up, where it moves in and follows the head.
-import { ContactShadows, Environment, Lightformer, useGLTF } from '@react-three/drei';
+import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { LegendModel, MODEL_URL } from '../court/HumanPlayer.jsx';
-import { PLAYER_ANIMATIONS } from '../court/playerAnimations.js';
+import { LegendModel } from '../court/HumanPlayer.jsx';
 import ShaderWarmup from '../graphics/ShaderWarmup.jsx';
 import { CELEBRATION_SECONDS } from './celebrationRig.js';
 import { getHeightScale } from './roster.js';
-
-// Start downloading the skeleton and clips as soon as this screen loads.
-useGLTF.preload([MODEL_URL, ...PLAYER_ANIMATIONS.filter(([name]) => name !== 'jump').map(([, url]) => url)]);
 
 const CELEBRATE_EVERY = 6.5;
 const TURN = Math.PI * 2;
@@ -46,7 +42,6 @@ function Turntable({ actorRef, character, spin, autoRotate, celebrate, angle, cl
     stridePhase: 0,
     isDribbling: false,
     celebration: { id: character.celebration, time: 0, active: false },
-    dunk: { active: false, t: 0 },
   });
 
   useEffect(() => {

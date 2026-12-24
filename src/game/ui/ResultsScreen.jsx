@@ -1,6 +1,6 @@
 import { sfx } from '../audio/sfx.js';
 
-function Stat({ label, value }) {
+export function Stat({ label, value }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-center">
       <p className="font-display text-3xl">{value}</p>
@@ -9,15 +9,27 @@ function Stat({ label, value }) {
   );
 }
 
-export default function ResultsScreen({ mode, character, modeState, results, onPlayAgain, onChangeMode, onChangeLegend, onChangeVenue, onMenu }) {
+export function ResultButtons({ onRestart, onChangeMode, onChangeLegend, onChangeVenue, onQuit }) {
   const click = (fn) => () => { sfx.uiSelect(); fn(); };
+  return (
+    <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
+      <button type="button" autoFocus onClick={click(onRestart)} className="menu-btn menu-btn-primary sm:col-span-2">Play again</button>
+      <button type="button" onClick={click(onChangeLegend)} className="menu-btn">Change legend</button>
+      <button type="button" onClick={click(onChangeVenue)} className="menu-btn">Change venue</button>
+      <button type="button" onClick={click(onChangeMode)} className="menu-btn">Change mode</button>
+      <button type="button" onClick={click(onQuit)} className="menu-btn">Title screen</button>
+    </div>
+  );
+}
+
+export default function ResultsScreen({ mode, character, modeState, results, ...actions }) {
   const fg = modeState.attempts ? Math.round((modeState.makes / modeState.attempts) * 100) : 0;
   const isTime = mode.id === 'around-world';
   // Times in seconds, like the record book (formatClock gave "1:23s").
   const score = isTime ? `${Number(results.score).toFixed(1)}s` : results.score;
   const best = results.previousBest ? (isTime ? `${results.previousBest.score}s` : results.previousBest.score) : '—';
   return (
-    <div className="absolute inset-0 z-40 grid place-items-center overflow-y-auto bg-black/65 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Results">
+    <div className="pointer-events-auto absolute inset-0 z-40 grid place-items-center overflow-y-auto bg-black/65 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Results">
       <div className="w-full max-w-xl rounded-3xl glass p-6 animate-pop sm:p-8">
         <p className="text-xs font-bold tracking-[0.3em] text-ink-400">{mode.icon} {mode.name.toUpperCase()} · FINAL</p>
         <div className="mt-2 flex items-end justify-between gap-4">
@@ -44,13 +56,7 @@ export default function ResultsScreen({ mode, character, modeState, results, onP
           <Stat label="BEST RUN" value={modeState.bestStreak} />
         </div>
         {modeState.longestMake > 0 && <p className="mt-3 text-center text-xs text-ink-400">Longest make: {modeState.longestMake.toFixed(1)} m{modeState.dunks ? ` · Dunks: ${modeState.dunks}` : ''}</p>}
-        <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
-          <button type="button" autoFocus onClick={click(onPlayAgain)} className="menu-btn menu-btn-primary sm:col-span-2">Play again</button>
-          <button type="button" onClick={click(onChangeLegend)} className="menu-btn">Change legend</button>
-          {onChangeVenue && <button type="button" onClick={click(onChangeVenue)} className="menu-btn">Change venue</button>}
-          <button type="button" onClick={click(onChangeMode)} className="menu-btn">Change mode</button>
-          <button type="button" onClick={click(onMenu)} className="menu-btn">Title screen</button>
-        </div>
+        <ResultButtons {...actions} />
       </div>
     </div>
   );

@@ -1,12 +1,12 @@
 // Legends Arena: the official NBA-style arena, as it looks on a night-game
 // broadcast. Bright, evenly lit varnished maple under a ring of LED boards,
-// two tiers of packed (dimmer) stands, a centre-hung jumbotron showing the
-// live score, courtside seats and the scorer's table.
+// two tiers of (dimmer) stands full of people, a centre-hung jumbotron showing
+// the live score, courtside seats and the scorer's table.
 //
-// Lighting: a real arena HDRI (Poly Haven "Circus Arena", CC0) plus light
-// strips for reflections, broad overhead spots for the floor, and ONE
-// shadow-casting key light from almost straight above (shared VenueSun), so
-// the player's shadow is crisp and sits right under them like on TV.
+// Lighting: strips of light for reflections, broad overhead spots for the
+// floor, and ONE shadow-casting key light from almost straight above (shared
+// VenueSun), so the player's shadow is crisp and sits right under them like on
+// TV.
 import { Environment, Lightformer } from '@react-three/drei';
 import { useMemo } from 'react';
 import * as THREE from 'three';
@@ -15,9 +15,8 @@ import { getLedBannerTexture } from '../../court/ballTextures.js';
 import { HOOPS } from '../../court/courtConfig.js';
 import { ScorerPressTable } from '../../court/CourtsideFurniture.jsx';
 import StadiumSeating from '../../court/StadiumSeating.jsx';
-import Crowd from '../../graphics/Crowd.jsx';
+import Crowd from '../../crowd/Crowd.jsx';
 import LegendBanners from '../../graphics/LegendBanners.jsx';
-import { publicUrl } from '../../publicUrl.js';
 import Hoop from '../shared/Hoop.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 import { ArenaOverheadRig, useArenaEvents } from './arenaRig.jsx';
@@ -27,6 +26,7 @@ import UpperBowl from './UpperBowl.jsx';
 export const look = { exposure: 1.02, bloom: 0.5, vignette: 0.5, contrast: 0.08, saturation: -0.05 };
 
 const BACKGROUND = '#05070a';
+const HOME_COLOURS = ['#1b2f5c', '#c79a2b']; // what the fans wear
 
 // Team colours of the home floor (generic, not a real franchise).
 const FLOOR_PAINT = {
@@ -51,7 +51,7 @@ const FLOOR_PAINT = {
 };
 
 // One row of courtside "floor seats" along a sideline, with fans in them.
-function FloorSeats({ x, side }) {
+function FloorSeats({ x, side, crowd }) {
   const seats = useMemo(() => {
     const list = [];
     for (let z = -11.5; z <= 11.5; z += 0.62) {
@@ -60,6 +60,7 @@ function FloorSeats({ x, side }) {
     }
     return list;
   }, []);
+  const people = useMemo(() => seats.map(({ position: [, y, z] }) => ({ position: [z, y, 0] })), [seats]);
   const chairGeometry = useMemo(() => {
     const g = new THREE.BoxGeometry(0.5, 0.08, 0.5);
     g.translate(0, 0.45, 0);
@@ -71,7 +72,7 @@ function FloorSeats({ x, side }) {
     <group position={[x, 0, 0]} rotation={[0, side < 0 ? Math.PI / 2 : -Math.PI / 2, 0]}>
       <ChairRow seats={seats} geometry={chairGeometry.seat} />
       <ChairRow seats={seats} geometry={chairGeometry.back} />
-      <Crowd seats={seats.map((s) => ({ position: [s.position[2], s.position[1], 0] }))} density={0.85} seed={side < 0 ? 41 : 42} brightness={0.9} />
+      <Crowd {...crowd} seats={people} density={0.85} seed={side < 0 ? 41 : 42} brightness={0.9} />
     </group>
   );
 }
@@ -97,7 +98,7 @@ function ChairRow({ seats, geometry }) {
 export default function ArenaVenue({ level, quality, northNetPulseRef, southNetPulseRef, scoreboardTexture }) {
   useArenaEvents();
   const ledTexture = useMemo(() => getLedBannerTexture(), []);
-  const density = quality.crowdDensity;
+  const crowd = useMemo(() => ({ density: quality.crowdDensity, level, team: HOME_COLOURS, fans: 0.36 }), [quality.crowdDensity, level]);
   const phones = quality.level === 'ultra';
 
   return (
@@ -118,7 +119,7 @@ export default function ArenaVenue({ level, quality, northNetPulseRef, southNetP
       <hemisphereLight args={['#d9e3f2', '#3a2b1c', 0.2]} />
       <VenueSun quality={quality} direction={[0.2, 1, 0.12]} intensity={1.65} color="#fff6ea" softness={3.5} shadowIntensity={0.9} />
 
-      <HardwoodFloor quality={quality} base={publicUrl('venues/arena/')} size={[33, 53]} paint={FLOOR_PAINT} lines={{ lines: '#f6f3ea', lineWidth: 6 }} />
+      <HardwoodFloor quality={quality} size={[33, 53]} paint={FLOOR_PAINT} lines={{ lines: '#f6f3ea', lineWidth: 6 }} />
 
       <Hoop hoop={HOOPS[0]} netPulseRef={northNetPulseRef} quality={quality} variant="arena" net="nylon" />
       <Hoop hoop={HOOPS[1]} netPulseRef={southNetPulseRef} quality={quality} variant="arena" net="nylon" />
@@ -128,18 +129,18 @@ export default function ArenaVenue({ level, quality, northNetPulseRef, southNetP
       <LegendBanners />
 
       {/* Lower bowl */}
-      <StadiumSeating position={[-16.4, 0, 0]} rotationY={Math.PI / 2} width={52} section="101" ledTexture={ledTexture} crowdDensity={density} seed={1} phoneFlashes={phones} />
-      <StadiumSeating position={[16.4, 0, 0]} rotationY={-Math.PI / 2} width={52} section="103" ledTexture={ledTexture} crowdDensity={density} seed={2} phoneFlashes={phones} />
-      <StadiumSeating position={[0, 0, -26.4]} rotationY={0} width={32} section="102" ledTexture={ledTexture} crowdDensity={density} seed={3} phoneFlashes={phones} />
-      <StadiumSeating position={[0, 0, 26.4]} rotationY={Math.PI} width={32} section="104" ledTexture={ledTexture} crowdDensity={density} seed={4} phoneFlashes={phones} />
+      <StadiumSeating position={[-16.4, 0, 0]} rotationY={Math.PI / 2} width={52} section="101" ledTexture={ledTexture} crowd={crowd} seed={1} phoneFlashes={phones} />
+      <StadiumSeating position={[16.4, 0, 0]} rotationY={-Math.PI / 2} width={52} section="103" ledTexture={ledTexture} crowd={crowd} seed={2} phoneFlashes={phones} />
+      <StadiumSeating position={[0, 0, -26.4]} rotationY={0} width={32} section="102" ledTexture={ledTexture} crowd={crowd} seed={3} phoneFlashes={phones} />
+      <StadiumSeating position={[0, 0, 26.4]} rotationY={Math.PI} width={32} section="104" ledTexture={ledTexture} crowd={crowd} seed={4} phoneFlashes={phones} />
 
       {/* Upper deck (skipped on Low) */}
-      {level !== 'low' && <UpperBowl ledTexture={ledTexture} density={density} phoneFlashes={phones} />}
+      {level !== 'low' && <UpperBowl ledTexture={ledTexture} crowd={crowd} phoneFlashes={phones} />}
 
       {/* Courtside */}
       <ScorerPressTable position={[-15.35, 0, 0]} scoreboardTexture={scoreboardTexture} />
-      <FloorSeats x={-15.25} side={-1} />
-      <FloorSeats x={15.25} side={1} />
+      <FloorSeats x={-15.25} side={-1} crowd={crowd} />
+      <FloorSeats x={15.25} side={1} crowd={crowd} />
     </group>
   );
 }

@@ -11,8 +11,15 @@ import { ArenaLightingHardware } from '../../court/ArenaArchitecture.jsx';
 
 export { arenaPulse };
 
+// The stands are full of home fans: applause for a basket, everybody up for a
+// dunk or a win, and long faces when the others steal the ball. (The sounds for
+// the same moments are in audio/eventBridge.js.)
+const CALM = 0.35;
 export function useArenaEvents() {
   useEffect(() => {
+    const cheer = (strength) => { arenaPulse.cheer = Math.max(arenaPulse.cheer, strength); };
+    const groan = (strength) => { arenaPulse.groan = Math.max(arenaPulse.groan, strength); };
+    const warmUp = (by) => { arenaPulse.hype = THREE.MathUtils.clamp(arenaPulse.hype + by, 0.1, 1); };
     const flashFor = (payload, strength = 1) => {
       const accent = payload?.characterId ? getCharacter(payload.characterId).accent : '#ffb703';
       arenaPulse.color.set(accent);
@@ -20,15 +27,20 @@ export function useArenaEvents() {
     };
     const offs = [
       gameEvents.on('shot:result', (shot) => {
-        if (!shot?.made) return;
-        const big = shot.points >= 3 || shot.swish || shot.onFire;
-        flashFor(shot, big ? 1 : 0.7);
-        arenaPulse.cheer = Math.max(arenaPulse.cheer, big ? 1 : 0.75);
+        const home = shot.yours !== false;
+        warmUp((shot.made ? 0.12 : -0.08) * (home ? 1 : -0.4));
+        if (!shot.made) {
+          if (home) groan(0.5);
+          return;
+        }
+        const big = shot.points >= 3 || shot.three || shot.swish || shot.onFire;
+        flashFor(shot, (big ? 1 : 0.7) * (home ? 1 : 0.5));
+        cheer((big ? 0.85 : 0.6) * (home ? 1 : 0.55));
         if (shot.position) arenaPulse.lastMakeHoop = shot.position.z < 0 ? 'north' : 'south';
       }),
       gameEvents.on('dunk', (dunk) => {
         flashFor(dunk, 1);
-        arenaPulse.cheer = 1;
+        cheer(1);
       }),
       gameEvents.on('fire:start', (payload) => {
         arenaPulse.fire = true;
@@ -39,7 +51,14 @@ export function useArenaEvents() {
       gameEvents.on('crowd:hype', ({ level } = {}) => {
         if (Number.isFinite(level)) arenaPulse.hype = THREE.MathUtils.clamp(level, 0, 1);
       }),
-      gameEvents.on('game:buzzer', () => { arenaPulse.flash = 1; arenaPulse.color.set('#ff3b3b'); arenaPulse.cheer = Math.max(arenaPulse.cheer, 0.6); }),
+      gameEvents.on('match:call', ({ kind }) => {
+        if (kind === 'steal' || kind === 'their-letter') cheer(0.7);
+        if (kind === 'block') cheer(0.9);
+        if (kind === 'letter' || kind === 'their-steal' || kind === 'their-block') groan(0.8);
+      }),
+      gameEvents.on('game:start', () => { arenaPulse.hype = 0.45; }),
+      gameEvents.on('game:buzzer', () => { arenaPulse.flash = 1; arenaPulse.color.set('#ff3b3b'); cheer(0.6); }),
+      gameEvents.on('game:over', ({ won, newRecord } = {}) => cheer(won || newRecord ? 1 : 0.5)),
     ];
     return () => offs.forEach((off) => off());
   }, []);
@@ -49,6 +68,8 @@ export function useArenaEvents() {
     const dt = Math.min(delta, 0.05);
     arenaPulse.flash = Math.max(0, arenaPulse.flash - dt * 1.4);
     arenaPulse.cheer = Math.max(0, arenaPulse.cheer - dt * 0.45);
+    arenaPulse.groan = Math.max(0, arenaPulse.groan - dt * 0.8);
+    arenaPulse.hype += (CALM - arenaPulse.hype) * dt * 0.05; // slowly calms down
   }, -1);
 }
 
@@ -104,7 +125,8 @@ export function LightShafts() {
     shaftMaterial.uniforms.uOpacity.value = 0.034 + Math.sin(clock.elapsedTime * 0.7) * 0.005;
     shaftMaterial.uniforms.uBoost.value = arenaPulse.flash * 0.05;
   });
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  // Also the shared material: it would hold on to the old picture after every game.
+  useEffect(() => () => { geometry.dispose(); shaftMaterial.dispose(); }, [geometry]);
   return (
     <group>
       {shafts.map((position) => (

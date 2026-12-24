@@ -4,6 +4,7 @@
 // exists (public/venues/<id>/thumb.jpg), otherwise a colour sketch.
 import { useEffect, useState } from 'react';
 import { getCharacter } from '../characters/roster.js';
+import { venueAhead } from '../loading/ahead.js';
 import { publicUrl } from '../publicUrl.js';
 import { gameEvents } from '../state/events.js';
 import { store, useGameStore } from '../state/store.js';
@@ -40,6 +41,11 @@ export default function VenueSelect() {
   const venueId = useGameStore((s) => s.venueId);
   const [index, setIndex] = useState(() => Math.max(0, VENUES.findIndex((v) => v.id === venueId)));
   const active = VENUES[index];
+  // Wait a moment, so a mouse that just passes by doesn't download every venue.
+  useEffect(() => {
+    const timer = setTimeout(() => venueAhead(active.id), 350);
+    return () => clearTimeout(timer);
+  }, [active.id]);
 
   const choose = (i = index) => {
     gameEvents.emit('ui:select');

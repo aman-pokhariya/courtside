@@ -6,21 +6,39 @@
 npm test
 ```
 
-Runs every `tests/*.test.js` file with Node's built-in test runner.
+Runs every `tests/*.test.js` file with Node's built-in test runner. It takes about 10 seconds.
 
 | File | What it checks |
 |---|---|
-| `tests/scoring.test.js` | 3-point line matches the painted floor (arc + corners, both ends), shot zones, dunk range, green-window sizes, release grading, points |
-| `tests/modes.test.js` | Shootaround, 60-Second Blitz, Three-Point Contest, Around the World: clock, streaks / on fire, money balls, game over, jumbotron text, record book |
-| `tests/roster.test.js` | Every legend has complete, sane data (stats 0-100, colours, signature abilities) |
-| `tests/characters.test.js`, `body.test.js` | The legend bodies built on the animated skeleton, one test per legend |
-| `tests/humans.test.js` | The body files: complete and small, joints on the skeleton, faces at least 2 mm apart, eyes close fully when blinking |
-| `tests/clothSim.test.js` | The cloth physics: falls, swings, settles, doesn't stretch, stays out of the body, and stays on its own side of the leg |
-| `tests/clothes.test.js` | Plays the real running, sprinting and jumping animations: no skin may show through the clothes. For all legends and moves: `node src/game/characters/dev/pokeCheck.mjs` |
-| `tests/publicUrl.test.js` | Every model and picture is loaded in a way that also works online, where the game lives in a folder (`/courtside/`) |
-| `tests/frameClock.test.js` | Nothing in the game may restart the shared clock (that once made the game run 24% too slowly) |
-| `tests/audio.test.js` | The sound effects and the event-to-sound bridge (written by the sounds work) |
-| `tests/courtCamera.test.js`, `dribbleMotion.test.js`, `playerAnimations.test.js`, `shotRig.test.js` | Camera limits, dribble physics and the animated avatar rig (carried over from Courtside v1) |
+| **Rules and computer players** | |
+| `scoring.test.js` | 3-point line matches the painted floor (arc and corners, both ends), shot zones, dunk range, green window, points |
+| `modes.test.js` | Shootaround, 60-Second Blitz, Three-Point Contest, Around the World: clock, streaks, money balls, game over, records |
+| `horse.test.js` | H-O-R-S-E: letters, copying shots and layups, the last ten shots, whole games of computer against computer |
+| `duel.test.js` | 1 on 1: check ball, points, taking the ball behind the arc, first to 11, whole games on every level |
+| `threes.test.js` | 3 on 3: shot clock, overtime, passing, switching players, helping in defence, whole games on every level |
+| `teams.test.js` | Teams are about equally strong and wear different colours |
+| **Moves on the court** | |
+| `court.test.js` | Shooting, misses, rebounds, dunks, running, and players who never stand inside each other |
+| `moves.test.js` | The five layups at both hoops with every legend, fakes, step-backs, and the recorded moves |
+| `defence.test.js` | Pressure on a shot, blocks, steals, rebounds, the defensive stance |
+| `obstacles.test.js` | Hoop supports are solid for players and balls |
+| `footRig.test.js` | Shoes never go through the floor |
+| `courtCamera.test.js`, `dribbleMotion.test.js`, `playerAnimations.test.js`, `shotRig.test.js` | Camera limits, dribbling, the animations and the shooting pose |
+| **Bodies, clothes and crowd** | |
+| `roster.test.js` | Every legend has complete, sane data (stats 0 to 100, colours, signature abilities) |
+| `characters.test.js`, `body.test.js` | The bodies of the legends, built on the animated skeleton |
+| `humans.test.js` | The body files: complete and small, joints on the skeleton, faces at least 2 mm apart, eyes close when blinking |
+| `clothSim.test.js` | The cloth physics: falls, swings, settles, doesn't stretch, stays out of the body and on its own side of the leg |
+| `clothes.test.js` | Plays the real running, sprinting and jumping animations: no skin may show through the clothes. For all legends and moves: `node src/game/characters/dev/pokeCheck.mjs` |
+| `hemBones.test.js` | The simpler clothes of the other players: they swing and come back |
+| `steps.test.js` | Building a body in small pieces gives exactly the same body |
+| `crowd.test.js` | Everybody sits on a seat with their feet on the floor, no sudden jumps, a dunk lifts most people off their seats |
+| **Everything else** | |
+| `store.test.js` | Screens, shortcut links, broken saves |
+| `venues.test.js`, `pictures.test.js` | Ten venues with complete data, and exactly the pictures that they need |
+| `publicUrl.test.js` | Every model and picture is loaded in a way that also works online, where the game lives in a folder (`/courtside/`) |
+| `frameClock.test.js` | Nothing in the game may restart the shared clock (that once made the game run 24% too slowly) |
+| `audio.test.js` | The sound effects, and which event makes which sound |
 
 Tests marked **TODO** document known bugs (see the bug list). They do not fail the run; once a bug is fixed, delete the `{ todo: ... }` option so the test guards it.
 
@@ -33,30 +51,51 @@ npx vite --port 5190 --strictPort --host 127.0.0.1   # terminal 1: the game
 npm i -D playwright-core                  # once (or set PLAYWRIGHT_CORE to an existing install)
 node scripts/e2e/gameplay.mjs             # terminal 2: plays a real game (about 1 minute)
 node scripts/e2e/smoke.mjs                # terminal 2: clicks every menu, pause, restarts x3 for leaks
+node scripts/e2e/versus.mjs               # terminal 2: H-O-R-S-E, 1 on 1 and 3 on 3 against the computer
 node scripts/e2e/probe-game.mjs           # optional: pings the page every second to catch freezes
 
-npm run build && node scripts/e2e/online.mjs   # the finished build; needs no dev server (about 1.5 minutes)
+# The finished build. These two need no dev server:
+npm run build
+node scripts/e2e/online.mjs               # opens everything the way a visitor gets it (about 1.5 minutes)
+node scripts/e2e/memory.mjs               # three games on every court: what stays in memory? (about 2 minutes)
 ```
 
 Options: `BASE=http://127.0.0.1:5190` (which server to test), `HEADED=1` (watch it), `GPU=swiftshader` (software WebGL), `QUICK=1` (smoke: skip the restart loop), `MODE=blitz SECONDS=40` (probe).
 
 - **gameplay.mjs**: title, pick Michael Jordan, 60-Second Blitz, 3-2-1 countdown, sprint at the rim and dunk, back off and take jump shots, FPS, pause, change mode, Three-Point Contest starts at rack 1.
-- **smoke.mjs**: every menu screen, every legend card, W/A/S/D + Shift, shooting, the pause menu, stuck keys after pausing, Finish -> results screen, and 3 game restarts comparing memory and leftover canvases.
+- **smoke.mjs**: every menu screen, every legend card, W/A/S/D + Shift, shooting, the pause menu, stuck keys after pausing, nothing in front of the hoop at three screen sizes, Finish -> results screen, and 3 game restarts comparing memory and leftover canvases.
+- **versus.mjs**: goes through the menus, picks an opponent and a level, plays the first turns, jumps close to the end of the game and checks the results. Its parts can run alone: `horse`, `one-on-one`, `three-on-three`, `phone` and `phone-teams`.
+- **memory.mjs**: plays three short games on every court and counts what the browser still holds afterwards. `node scripts/e2e/memory.mjs arena gym` checks only these two.
 - **online.mjs**: serves `dist/` from a folder, like GitHub does, clicks through the menus and opens all ten venues with nothing cached. It fails on missing files, console errors and blank screens. `BASE=https://aman-pokhariya.github.io/courtside` checks the live site, `--only=menus,beach` runs just those parts, and `--slow=10` pretends to have a 10 Mbit/s connection.
-- `gameplay.mjs` and `smoke.mjs` read the game state through the app's own modules. After a hot update, Vite serves the app `store.js?t=123`, a different copy from a plain `import('/src/game/state/store.js')`; `gameplay.mjs` looks up the exact URL in `performance.getEntriesByType('resource')` so it always talks to the same copy as the game.
+- `gameplay.mjs`, `smoke.mjs` and `versus.mjs` read the game state through the app's own modules. After a hot update, Vite serves the app `store.js?t=123`, a different copy from a plain `import('/src/game/state/store.js')`; `gameplay.mjs` looks up the exact URL in `performance.getEntriesByType('resource')` so it always talks to the same copy as the game.
 
-## 3. Latest results (2026-12-24, version 2.2.1)
+## 3. Test pages
+
+With `npm run dev` running, these pages show one thing at a time:
+
+| Page (after `http://localhost:5190`) | What it shows |
+|---|---|
+| `/src/game/characters/dev/moves.html` | Every move as a film strip, for one legend. It also says how deep the shoes go into the floor |
+| `/src/game/characters/dev/harness.html?lineup=curry,jordan,kobe` | Legends side by side |
+| `/src/game/crowd/dev/crowd.html` | The people of the crowd, close up |
+
+## 4. Latest results (2026-12-25, version 2.3.0)
 
 - `npm run build`: passes.
-- `npm test`: **107 passed, 0 failed**.
-- `smoke.mjs`: **29 of 29 checks passed**, 0 console errors.
-- `gameplay.mjs`: **12 of 12 steps passed**, 0 console errors.
-- `online.mjs`: **11 of 11 checks passed** (menus and ten venues). A first visit downloads 7 to 17 MB, depending on the venue.
-- FPS: **62 to 75** (measured in 2.2.0: 1280 x 760, headless Edge, AMD Radeon integrated graphics, auto-detected quality).
+- `npm test`: **200 passed, 0 failed**.
+- `smoke.mjs`: **32 of 32 checks passed**, 0 console errors.
+- `gameplay.mjs`: **15 of 15 steps passed**, 0 console errors.
+- `versus.mjs`: **47 of 47 checks passed** (11 for H-O-R-S-E, 12 for 1 on 1, 14 for 3 on 3, 10 on a phone).
+- `online.mjs`: **11 of 11 checks passed** (menus and ten venues). A first visit downloads 3.6 to 5.3 MB, depending on the venue. It was 7 to 17 MB before.
+- `memory.mjs`: **10 of 10 courts** let go of everything.
+- FPS on Medium: 47 in the arena with 1 on 1, 48 with 3 on 3, 55 in the gym with 3 on 3 (1280 x 720, headless Edge, AMD Radeon integrated graphics).
 - Only warnings: `THREE.Clock deprecated` (from React Three Fiber itself) and `X3595` (from the ambient-occlusion effect). Both are harmless.
 - Don't edit files in `src/` while the browser tests run: the dev server reloads the page and the tests fail for no real reason.
+- Don't start more than two browser tests at once: with several 3D pictures at the same time, the graphics card gets too slow and tests run out of time.
 
-## 4. Bug list
+## 5. Bug list
+
+`GameScreen.jsx` and `PlayerAndShot.jsx` were split up in 2.3.0. Their code is now in `src/game/match/` and `src/game/play/`.
 
 | # | Severity | Bug | Where | Fix | Status |
 |---|---|---|---|---|---|
@@ -70,7 +109,10 @@ Options: `BASE=http://127.0.0.1:5190` (which server to test), `HEADED=1` (watch 
 | 7 | Cosmetic | `formatClock(9.97)` showed `10.0`. | `src/game/modes/modes.js` | Floors under 10 s. Test added. | Fixed |
 | 8 | Text | Contest rules said "Perfect score: 30" but Larry Bird makes it 35. | `src/game/modes/modes.js` | Rules mention 35 with Larry Bird. | Fixed |
 | 9 | Low (perf) | 28 FPS with the arena alone on integrated graphics. | quality presets | First-launch auto-detect (integrated GPU -> Medium) + in-game FPS hint; now 57 FPS. | Fixed |
-| 10 | UX note | Space pressed while the ball is still coming back / during a celebration is ignored silently (2 of 4 quick jump shots in the e2e did not fire). | `src/game/court/PlayerAndShot.jsx` | Optional: buffer the press and shoot as soon as the ball is back, or flash "Ball not ready". | Open (design) |
-| 11 | UX note | White-kit legend cards (Iverson, Bird) have white text on a light background: hard to read. | `src/game/ui/CharacterSelect.jsx` | Add a dark text shadow or dark overlay on light kits. | Open |
-| 12 | Low | Each game leaves about 0.9 MB of memory behind until the page is reloaded (on the dev server about 7 MB, because React Refresh keeps old games). Shared textures still list every old renderer. | shared textures (`useTexture`, `useGLTF`) | Idea: call `dispose()` on the shared textures when the game screen closes. | Open (small) |
+| 10 | UX note | Space pressed while the ball is still coming back / during a celebration is ignored silently (2 of 4 quick jump shots in the e2e did not fire). | `src/game/court/PlayerAndShot.jsx` | The game remembers the press and shoots as soon as the ball is back. Test: `court.test.js`. | Fixed in 2.3.0 |
+| 11 | UX note | White-kit legend cards (Iverson, Bird) have white text on a light background: hard to read. | `src/game/ui/CharacterSelect.jsx` | Darker background behind the text on white kits. | Fixed in 2.3.0 |
+| 12 | Low | Each game leaves about 0.9 MB of memory behind until the page is reloaded (on the dev server about 7 MB, because React Refresh keeps old games). Shared textures still list every old renderer. | shared textures (`useTexture`, `useGLTF`) | Three materials in the arena and the gym, and the pictures of a court, are now released with `dispose()`. About 0.3 MB per game is left. Test: `memory.mjs`. | Fixed in 2.3.0 |
+| 13 | Low | Shoes sank into the floor in crouches, jumps and landings. | `src/game/court/` | `footRig.js` lifts the foot and bends the knee. Test: `footRig.test.js`. | Fixed in 2.3.0 |
+| 14 | Cosmetic | Rain and snow right in front of the camera showed as thick white bars and balls. | `NeonVenue.jsx`, `SnowVenue.jsx` | Drops and flakes fade out close to the camera. | Fixed in 2.3.0 |
+| 15 | Text | "On fire" promised bonus points in every mode, but only the Blitz gives them. | `src/game/effects/ScreenFx.jsx` | The text now says what you get in this mode. | Fixed in 2.3.0 |
 | - | Info | During testing the machine ran low on memory (1-1.5 GB free with 4 agents + dev servers + browsers); one dev server died with "Committing semi space failed". Not a game bug. | - | - | - |

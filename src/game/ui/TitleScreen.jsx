@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react';
 import { sfx } from '../audio/sfx.js';
 import { getCharacter } from '../characters/roster.js';
 import { MODES } from '../modes/modes.js';
+import { engineAhead, legendAhead } from '../loading/ahead.js';
 import { gameEvents } from '../state/events.js';
 import { store, useGameStore } from '../state/store.js';
-import { ControlsList } from './PauseMenu.jsx';
+import ControlsList from './ControlsList.jsx';
+import Record from './Record.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
 
 export function MenuBackdrop({ accent = '#ff6b1a' }) {
@@ -43,6 +45,16 @@ export default function TitleScreen() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // The 3D engine and your last legend, once the title is on screen.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      store.findQuality();
+      engineAhead();
+      legendAhead(characterId);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [characterId]);
+
   const play = () => {
     sfx.unlock();
     sfx.startMusic('menu');
@@ -62,7 +74,7 @@ export default function TitleScreen() {
           <h1 className="mt-2 font-display text-[clamp(3.5rem,11vw,9rem)] leading-[0.85] tracking-wide animate-fade-up [text-shadow:0_8px_40px_rgba(255,107,26,.35)]">
             COURTSIDE<br /><span className="bg-gradient-to-b from-gold to-hoop bg-clip-text text-transparent">LEGENDS</span>
           </h1>
-          <p className="mt-4 max-w-md text-sm text-ink-300 animate-fade-up">Pick an all-time great. Hit the green. Dunk, drain logo threes and chase records across four game modes and ten venues, from an NBA arena to a beach at sunset and a gully court.</p>
+          <p className="mt-4 max-w-md text-sm text-ink-300 animate-fade-up">Pick an all-time great. Play 1 on 1, 3 on 3 or H-O-R-S-E, or chase records on your own. Seven game modes on ten courts, from a sold-out arena to a beach at sunset and a gully court.</p>
 
           <div className="mt-8 flex w-full max-w-xs flex-col gap-3 animate-fade-up">
             <button type="button" autoFocus onClick={play} onMouseEnter={() => gameEvents.emit('ui:hover')} className="menu-btn menu-btn-primary py-4 text-lg" data-testid="play">Play</button>
@@ -84,17 +96,12 @@ export default function TitleScreen() {
             {panel === 'controls' && <ControlsList />}
             {panel === 'records' && (
               <ul className="flex flex-col gap-2">
-                {MODES.map((mode) => {
-                  const record = records[mode.id];
-                  return (
-                    <li key={mode.id} className="flex items-center justify-between rounded-xl bg-white/5 px-4 py-3">
-                      <span className="font-semibold">{mode.icon} {mode.name}</span>
-                      <span className="text-right text-sm">
-                        {record ? <><b className="text-gold">{record.score}{mode.unit === 's' ? 's' : ''}</b> <span className="text-ink-400">· {getCharacter(record.characterId).name}</span></> : <span className="text-ink-400">No record yet</span>}
-                      </span>
-                    </li>
-                  );
-                })}
+                {MODES.map((mode) => (
+                  <li key={mode.id} className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-4 py-3">
+                    <span className="font-semibold">{mode.icon} {mode.name}</span>
+                    <span className="text-right text-sm"><Record mode={mode} record={records[mode.id]} /></span>
+                  </li>
+                ))}
               </ul>
             )}
             <button type="button" onClick={() => setPanel(null)} className="menu-btn mt-5 w-full">Close</button>

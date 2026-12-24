@@ -10,10 +10,9 @@
 // freshly varnished floor; lower levels use a clearcoat reflection.
 // The regulation lines are the shared <CourtLines> overlay.
 import { MeshReflectorMaterial } from '@react-three/drei';
-import { useLoader } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { publicUrl } from '../../publicUrl.js';
+import { pictureCanvas, usePictures } from '../../loading/pictures.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { COURT_CANVAS } from '../shared/courtLines.js';
 
@@ -50,7 +49,7 @@ function bakeFloor(image, size, opts, pxPerM) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(floorW * pxPerM);
   canvas.height = Math.round(floorL * pxPerM);
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seededRandom(opts.seed ?? 11);
 
   // ---- wood: tiles rotated so the boards run along the court (canvas y) ----
@@ -63,7 +62,7 @@ function bakeFloor(image, size, opts, pxPerM) {
   const woodTile = document.createElement('canvas');
   woodTile.width = tilePx;
   woodTile.height = tilePx;
-  const woodCtx = woodTile.getContext('2d');
+  const woodCtx = woodTile.getContext('2d', { willReadFrequently: true });
   woodCtx.imageSmoothingQuality = 'high';
   woodCtx.filter = opts.woodFilter ?? 'none';
   woodCtx.drawImage(image, 0, 0, tilePx, tilePx);
@@ -238,7 +237,7 @@ function tiled(texture, size, colorSpace) {
 // size: [width (x), length (z)] in metres. The court is centred in it.
 export default function HardwoodFloor({
   quality,
-  base = publicUrl('venues/arena/'),
+  wood = 'arena/wood',
   size = [33, 53],
   paint = {},
   lines = { lines: '#f7f4ec' },
@@ -247,11 +246,11 @@ export default function HardwoodFloor({
   roughness = 0.42,
   clearcoatRoughness = 0.14,
 }) {
-  const [diffuse, normal, rough] = useLoader(THREE.TextureLoader, [`${base}wood_diff_1k.jpg`, `${base}wood_nor_gl_1k.jpg`, `${base}wood_rough_1k.jpg`]);
+  const [diffuse, normal, rough] = usePictures([`${wood}_diff`, `${wood}_nor`, `${wood}_rough`]);
   const pxPerM = { low: 22, medium: 30, high: 40, ultra: 52 }[quality?.level] ?? 34;
   const paintKey = JSON.stringify(paint);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const map = useMemo(() => bakeFloor(diffuse.image, size, paint, pxPerM), [diffuse, paintKey, pxPerM, size[0], size[1]]);
+  const map = useMemo(() => bakeFloor(pictureCanvas(diffuse), size, paint, pxPerM), [diffuse, paintKey, pxPerM, size[0], size[1]]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const normalMap = useMemo(() => tiled(normal, size, THREE.NoColorSpace), [normal, size[0], size[1]]);
   // eslint-disable-next-line react-hooks/exhaustive-deps

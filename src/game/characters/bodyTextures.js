@@ -49,7 +49,7 @@ export function getFabricNormal(kind = 'mesh') {
   if (typeof document === 'undefined') return null;
   const size = 128;
   const element = canvas(size, size);
-  const ctx = element.getContext('2d');
+  const ctx = element.getContext('2d', { willReadFrequently: true });
   const image = ctx.createImageData(size, size);
   const height = new Float32Array(size * size);
   for (let y = 0; y < size; y += 1) {
@@ -124,7 +124,7 @@ function getBlank(srgb) {
   if (cache.has(key)) return cache.get(key);
   if (typeof document === 'undefined') return null;
   const element = canvas(4, 4);
-  const ctx = element.getContext('2d');
+  const ctx = element.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 4, 4);
   const result = texture(element, srgb);
@@ -137,13 +137,11 @@ function getBlank(srgb) {
 // v: 0 waistband top, 1 hem.
 export function createShortsTexture(character) {
   const kit = character.kit;
-  const key = `shorts:${character.id}`;
-  if (cache.has(key)) return cache.get(key);
   if (typeof document === 'undefined') return null;
   const W = 1024;
   const H = 512;
   const element = canvas(W, H);
-  const ctx = element.getContext('2d');
+  const ctx = element.getContext('2d', { willReadFrequently: true });
   const base = kit.shorts;
   const trim = kit.shortsTrim ?? kit.trim ?? '#ffffff';
   ctx.fillStyle = base;
@@ -224,21 +222,16 @@ export function createShortsTexture(character) {
   ctx.fillStyle = isLight(base) ? (kit.number ?? trim) : (isLight(trim) ? trim : '#ffffff');
   ctx.fillText(String(character.number), 0, 0);
   ctx.restore();
-
-  const result = texture(element, true);
-  cache.set(key, result);
-  return result;
+  return texture(element, true);
 }
 
 // Socks: 256 x 256, u around, v 0 cuff -> 1 inside the shoe.
 export function createSockTexture(character) {
   const kit = character.kit;
-  const key = `socks:${character.id}`;
-  if (cache.has(key)) return cache.get(key);
   if (typeof document === 'undefined') return null;
   const S = 256;
   const element = canvas(S, S);
-  const ctx = element.getContext('2d');
+  const ctx = element.getContext('2d', { willReadFrequently: true });
   const base = kit.socks ?? '#ffffff';
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, S, S);
@@ -263,9 +256,7 @@ export function createSockTexture(character) {
   grime.addColorStop(1, isLight(base) ? 'rgba(70,60,50,0.18)' : 'rgba(0,0,0,0.2)');
   ctx.fillStyle = grime;
   ctx.fillRect(0, S * 0.6, S, S * 0.4);
-  const result = texture(element, true);
-  cache.set(key, result);
-  return result;
+  return texture(element, true);
 }
 
 // Plain fabric colour for sleeves / bands with a darker elastic edge at both ends.
@@ -274,7 +265,7 @@ export function createBandTexture(color, key) {
   if (cache.has(cacheKey)) return cache.get(cacheKey);
   if (typeof document === 'undefined') return null;
   const element = canvas(64, 128);
-  const ctx = element.getContext('2d');
+  const ctx = element.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, 64, 128);
   ctx.fillStyle = isLight(color) ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.07)';
@@ -283,9 +274,4 @@ export function createBandTexture(color, key) {
   const result = texture(element, true);
   cache.set(cacheKey, result);
   return result;
-}
-
-export function disposeBodyTextures() {
-  cache.forEach((value) => value?.dispose?.());
-  cache.clear();
 }

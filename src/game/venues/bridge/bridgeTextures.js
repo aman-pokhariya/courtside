@@ -113,7 +113,7 @@ export function getGraffitiAtlas() {
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = 1024;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seeded(9);
   MURALS.forEach((mural, i) => drawMural(ctx, (i % 2) * 1024 + 8, Math.floor(i / 2) * 512 + 8, 1008, 496, mural, rand));
   const texture = new THREE.CanvasTexture(canvas);
@@ -136,7 +136,7 @@ export function getChainLinkTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = S;
   canvas.height = S;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.strokeStyle = '#d9dde0';
   ctx.lineWidth = 5;
   ctx.lineCap = 'round';
@@ -169,7 +169,7 @@ export function getCourtPaintTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seeded(31);
   const m = (v) => v * 40;
   ctx.fillStyle = '#a3322e'; // red border band

@@ -347,7 +347,10 @@ async function main() {
   await subscribeEvents(page);
   const canvas = await page.waitForSelector('canvas', { timeout: 45000 }).catch(() => null);
   log('game canvas appears', Boolean(canvas));
-  await wait(5000); // models, countdown
+  // The display appears when the court has loaded.
+  const loaded = await page.getByTestId('score').waitFor({ timeout: 60000 }).then(() => true, () => false);
+  log('the court loads and the game starts', loaded);
+  await wait(1500);
   const gl = await webglInfo(page);
   log('WebGL context', Boolean(gl.gl) && !gl.lost, JSON.stringify(gl));
   await shot(page, '05-game-start');
@@ -376,6 +379,23 @@ async function main() {
   const drift = !p1.error && !p2.error ? Math.hypot(p2.x - p1.x, p2.z - p1.z) : null;
   log('player stops after keys released', drift !== null && drift < 0.6, `drift ${drift?.toFixed?.(2)} m`);
   await shot(page, '06-game-moved');
+
+  // The hoop is nearly always near the top middle of the picture, so nothing
+  // on the display may cover that part, also not on a phone.
+  const normalSize = page.viewportSize();
+  const covering = [];
+  for (const size of [normalSize, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size);
+    await wait(500);
+    covering.push(...await page.evaluate(() => [...document.querySelectorAll('[data-hud]')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.left < innerWidth * 0.64 && r.right > innerWidth * 0.36 && r.top < innerHeight * 0.3;
+      })
+      .map((el) => `${el.dataset.hud} at ${innerWidth}x${innerHeight}`)));
+  }
+  await page.setViewportSize(normalSize);
+  log('nothing covers the hoop (3 screen sizes)', covering.length === 0, covering.join(', '));
 
   // Shots: hold Space ~0.45-0.7 s then release.
   for (const hold of [450, 550, 650, 380]) {
@@ -452,13 +472,14 @@ async function main() {
   if (!process.env.QUICK) {
     await heap(page, 'game #1');
     for (let round = 2; round <= 4; round += 1) {
-      await forceScreen(page, 'modes');
-      await waitForScreen(page, 'modes', 3000);
+      // The court stays loaded behind the mode menu; the title screen lets go of it.
+      await forceScreen(page, 'title');
+      await waitForScreen(page, 'title', 3000);
       await wait(700);
       await heap(page, `menu before game #${round}`);
       await forceScreen(page, 'game', 'shootaround');
-      await page.waitForSelector('canvas', { timeout: 30000 }).catch(() => null);
-      await wait(3500);
+      await page.getByTestId('score').waitFor({ timeout: 30000 }).catch(() => log(`game #${round} starts`, false));
+      await wait(1500);
       const info = await webglInfo(page);
       if (!info.gl || info.lost) log(`WebGL after restart #${round}`, false, JSON.stringify(info));
       await heap(page, `game #${round}`);
@@ -469,7 +490,7 @@ async function main() {
       log('heap growth over 3 restarts < 60 MB', growth < 60, `${games[0].usedMB} -> ${games.at(-1).usedMB} MB`);
     }
     const menuCanvases = report.heap.filter((h) => h.label.startsWith('menu')).map((h) => h.canvases);
-    report.notes.push(`canvases while on mode menu: ${menuCanvases.join(', ')}`);
+    log('leaving the game removes its canvas', menuCanvases.every((count) => count === 0), `${menuCanvases.join(', ')} left on the title screen`);
   }
 
   const audioWarnings = report.consoleWarnings.filter((w) => /AudioContext/i.test(w));

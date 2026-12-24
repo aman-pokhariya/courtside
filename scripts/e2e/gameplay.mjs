@@ -1,6 +1,6 @@
 // Gameplay e2e: picks Michael Jordan and a venue (VENUE, default arena), plays
-// a 60-Second Blitz (sprint to the rim and dunk, then back off for jump
-// shots), then switches to the Three-Point Contest and checks it starts.
+// a 60-Second Blitz (sprint to the rim and dunk, back off for jump shots, a
+// layup, a fake and a step-back), then switches to the Three-Point Contest and checks it starts.
 // One light browser page, in a shared browser slot (see lib/browser.mjs).
 //   node scripts/e2e/gameplay.mjs     (dev server on BASE, default http://127.0.0.1:5190)
 //   VENUE=gully node scripts/e2e/gameplay.mjs
@@ -103,7 +103,7 @@ try {
     for (const type of ['game:countdown', 'game:start', 'game:tick', 'shot:charge', 'shot:release', 'shot:result', 'dunk', 'rim:hit', 'backboard:hit', 'net:swish', 'fire:start', 'celebrate', 'game:buzzer', 'game:over']) {
       gameEvents.on(type, (payload) => {
         window.__events[type] = (window.__events[type] || 0) + 1;
-        if (type === 'shot:result') window.__shots.push({ made: payload.made, zone: payload.zone, points: payload.points, distance: Math.round((payload.distance ?? 0) * 10) / 10 });
+        if (type === 'shot:result') window.__shots.push({ made: payload.made, zone: payload.zone, style: payload.style, points: payload.points, distance: Math.round((payload.distance ?? 0) * 10) / 10 });
       });
     }
   }, null, 15000);
@@ -157,6 +157,35 @@ try {
   c = await counts(page);
   const shotLog = await evaluate(page, () => window.__shots).catch(() => []);
   log('jump shots resolve', (c['shot:result'] || 0) >= 3, JSON.stringify(shotLog));
+
+  // Run at the rim without Shift: a layup. Hold until the needle is in the green.
+  const heldBall = async () => { for (let i = 0; i < 40 && !(await live(page)).held; i += 1) await wait(100); };
+  await heldBall();
+  await page.keyboard.down('KeyW');
+  for (const t1 = Date.now(); Date.now() - t1 < 4000;) {
+    p = await live(page);
+    if (!p.error && Math.hypot(p.x, p.z + 18.8) < 2.9) break;
+    await wait(40);
+  }
+  await page.keyboard.down('Space');
+  await wait(500);
+  await page.keyboard.up('Space');
+  await page.keyboard.up('KeyW');
+  await page.screenshot({ path: path.join(shots, 'gp-03a-layup.png') });
+  await wait(1800);
+  const layup = await evaluate(page, () => window.__shots.at(-1)).catch(() => ({}));
+  log('running at the rim gives a layup', Boolean(layup.style), JSON.stringify(layup));
+
+  await heldBall();
+  const taken = (await counts(page))['shot:result'];
+  await page.keyboard.press('KeyF');
+  await wait(900);
+  log('a fake keeps the ball', (await live(page)).held && (await counts(page))['shot:result'] === taken);
+  const p1 = await live(page);
+  await page.keyboard.press('KeyC');
+  await wait(700);
+  const p2 = await live(page);
+  log('a step-back moves away from the hoop', Math.hypot(p2.x, p2.z + 18.8) - Math.hypot(p1.x, p1.z + 18.8) > 1.2, `${Math.hypot(p2.x - p1.x, p2.z - p1.z).toFixed(2)} m`);
   const hud = await evaluate(page, () => document.body.innerText.replace(/\s+/g, ' ').slice(0, 220)).catch((e) => e.message);
   log('HUD shows the blitz clock and score', /BLITZ|SCORE|POINTS/i.test(hud), hud);
   await page.screenshot({ path: path.join(shots, 'gp-03-blitz-shots.png') });
@@ -181,6 +210,7 @@ try {
   if (await contest.isVisible().catch(() => false)) await contest.click().catch(() => {});
   await page.waitForSelector('canvas', { timeout: 45000 });
   await page.evaluate(INSTALL_HELPERS);
+  await page.getByTestId('score').waitFor({ timeout: 45000 });
   await wait(4500);
   const contestHud = await evaluate(page, () => document.body.innerText.replace(/\s+/g, ' ').slice(0, 260)).catch((e) => e.message);
   log('Three-Point Contest starts with racks', /RACK|MONEY|THREE-POINT|CONTEST/i.test(contestHud), contestHud);

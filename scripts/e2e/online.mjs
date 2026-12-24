@@ -11,42 +11,17 @@
 // Options: --only=menus,beach (just these parts)   --slow=10 (pretend to have
 // 10 Mbit/s). Two browsers share the work, which takes about a minute.
 // Screenshots go to screenshots/online/.
-import { readdir, mkdir, readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { ROSTER } from '../../src/game/characters/roster.js';
 import { BASE, loadVenues, ROOT, sleep, watchPage, withBrowser } from './lib/browser.mjs';
+import { serveDist } from './lib/dist.mjs';
 
 const opts = Object.fromEntries(process.argv.slice(2).map((arg) => arg.replace(/^--/, '').split('=')));
 const VENUES = await loadVenues();
 const only = opts.only?.split(',');
 const patience = opts.slow ? 90000 : 30000; // ms
 const shots = path.join(ROOT, 'screenshots', 'online');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
-
-async function serveDist() {
-  const dist = path.join(ROOT, 'dist');
-  const files = new Map();
-  for (const entry of await readdir(dist, { recursive: true, withFileTypes: true })) {
-    const file = path.join(entry.parentPath, entry.name);
-    if (entry.isFile()) files.set(`/courtside/${path.relative(dist, file).replaceAll('\\', '/')}`, file);
-  }
-  const server = createServer(async (request, response) => {
-    const { pathname } = new URL(request.url, 'http://localhost');
-    const file = files.get(pathname === '/courtside/' ? '/courtside/index.html' : decodeURIComponent(pathname));
-    if (!file) { response.writeHead(404, { 'content-type': 'text/html' }).end('Not found'); return; }
-    const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
-    const zip = /^text|svg/.test(type);
-    const body = zip ? gzipSync(await readFile(file)) : await readFile(file);
-    response.writeHead(200, { 'content-type': type, 'content-length': body.length, 'cache-control': 'max-age=600', ...(zip && { 'content-encoding': 'gzip' }) });
-    response.end(request.method === 'HEAD' ? undefined : body);
-  });
-  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
-  server.unref();
-  return `http://127.0.0.1:${server.address().port}/courtside`;
-}
-
 const base = process.env.BASE ? BASE : await serveDist();
 let failures = 0;
 

@@ -15,7 +15,6 @@ function Standing({ character, x, turn }) {
     stridePhase: 0,
     isDribbling: false,
     celebration: { id: character.celebration, time: 0, active: false },
-    dunk: { active: false, t: 0 },
   });
   return (
     <group ref={groupRef} position={[x, 0, 0]} rotation={[0, turn, 0]} scale={getHeightScale(character)}>

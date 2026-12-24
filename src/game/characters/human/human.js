@@ -1,8 +1,8 @@
 // Puts one legend's real body together on the game's skeleton: skin, eyes,
 // lashes, hair and beard. (Clothes are added by bodyDress.js.)
 //
-//   const human = createHuman({ mesh, profile, assets });   // assets: loadHuman(id)
-//   human.update(dt);                                       // blinks and eye movement
+//   const human = finish(humanSteps({ mesh, profile, assets }));   // assets: loadHuman(id), hems: see hemBones.js
+//   human.update(dt);                                              // blinks and eye movement
 //
 // hiddenThigh: how much of the thigh (0..1, from the hip) the shorts cover.
 // That part is made slimmer, so moving fabric never shows skin poking through.
@@ -59,23 +59,26 @@ function twistForearms(points, joints, place, handShare) {
   }
 }
 
-export function createHuman({ mesh, profile, assets, hiddenThigh = 0 }) {
+export function* humanSteps({ mesh, profile, assets, hiddenThigh = 0, hems = null }) {
   const { base, shape, textures } = assets;
   const { look } = shape.meta;
   const { bones, boneInverses } = mesh.skeleton;
   const headBone = bones.find((bone) => bone.name === 'Head');
-  const fit = fitHumanSkeleton({ bones, boneInverses, shape, profile });
+  const fit = fitHumanSkeleton({ bones, boneInverses, shape, profile, hems });
   const points = humanPoints(assets);
   const handShare = new Map();
   const { 'body.point': point, 'body.bones': bone, 'body.weights': weight } = base.arrays;
+  const isHand = bones.map(({ name }) => /Hand/.test(name));
   for (let i = 0; i < point.length; i += 1) {
     let share = 0;
-    for (let k = 0; k < 4; k += 1) if (/Hand/.test(bones[bone[i * 4 + k]].name)) share += weight[i * 4 + k] / 65535;
+    for (let k = 0; k < 4; k += 1) if (isHand[bone[i * 4 + k]]) share += weight[i * 4 + k] / 65535;
     handShare.set(point[i], share);
   }
   twistForearms(points, shape.meta.joints, fit.place, (p) => handShare.get(p) ?? 0);
   if (hiddenThigh > 0) slimThighs(points, shape.meta.joints, hiddenThigh);
+  yield;
   const normals = pointNormals(points, base, ['head', 'body', 'lashes']);
+  yield;
   const disposables = [fit.skeleton];
   const parts = {};
   const add = (name, geometry, material, { shadow = true } = {}) => {
@@ -118,10 +121,12 @@ export function createHuman({ mesh, profile, assets, hiddenThigh = 0 }) {
   const headGeometry = geometryOf('head', true);
   const skin = { pores: textures.pores };
   add('head', headGeometry, createSkinMaterial({ ...skin, name: `${assets.id}-face`, map: textures.head, poreTiles: [14, 27], relief: 0.4 }));
+  yield;
   add('body', geometryOf('body', false), createSkinMaterial({ ...skin, name: `${assets.id}-skin`, map: textures.body, poreTiles: [36, 36] }));
   const lashes = add('lashes', geometryOf('lashes', true), createLashMaterial(assets.id === 'bird' ? '#4a3420' : '#0b0806'), { shadow: false });
   lashes.renderOrder = 2;
 
+  yield;
   const eyes = createEyes({ eyes: shape.meta.eyes, toHead: fit.headInverse, headBone, map: textures.eye });
 
   for (const [kind, channel, colour] of [['hair', 'r', look.hair.color], ['beard', 'g', look.facialHair.style === 'none' ? look.brows.color : look.facialHair.color]]) {
@@ -131,6 +136,7 @@ export function createHuman({ mesh, profile, assets, hiddenThigh = 0 }) {
       name: `${assets.id}-${kind}`, headGeometry, index: shape.arrays[`${kind}.index`], map: textures.hair, channel, tile: textures[spec.tile], spec, colour,
     });
     if (shells) add(kind, shells.geometry, shells.material, { shadow: false });
+    yield;
   }
 
   const headwear = createHeadwear({ shape, range: base.meta.range, look, toHead: fit.headInverse, headBone, textures });

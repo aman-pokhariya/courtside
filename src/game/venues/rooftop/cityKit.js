@@ -208,7 +208,7 @@ export function createCityGlowTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rand = seededRandom(0.4242);
   ctx.fillStyle = '#05060a';
   ctx.fillRect(0, 0, size, size);
@@ -275,7 +275,7 @@ export function createCityGlowTexture() {
   const soft = document.createElement('canvas');
   soft.width = size;
   soft.height = size;
-  const sctx = soft.getContext('2d');
+  const sctx = soft.getContext('2d', { willReadFrequently: true });
   sctx.filter = 'blur(1.2px)';
   sctx.drawImage(canvas, 0, 0);
   sctx.filter = 'none';
@@ -300,7 +300,7 @@ export function createGlowTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   g.addColorStop(0, 'rgba(255,255,255,1)');
   g.addColorStop(0.12, 'rgba(255,255,255,0.6)');

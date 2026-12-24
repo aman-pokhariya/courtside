@@ -6,6 +6,7 @@ import { useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { publicUrl } from '../../publicUrl.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
 import VenueEnvironment from '../shared/VenueEnvironment.jsx';
@@ -23,8 +24,8 @@ import {
   withOccluderFade,
 } from '../park/natureKit.js';
 
-const BASE = '/venues/snow/';
-const SHARED = '/venues/park/'; // the asphalt normal map is shared with the park venue
+const BASE = publicUrl('venues/snow/');
+const SHARED = publicUrl('venues/park/'); // the asphalt normal map is shared with the park venue
 // Sun position measured from the HDRI.
 const SUN_DIR = [0.7684, 0.3078, 0.5611];
 const SLAB = { x: 16.6, z: 26.8 };

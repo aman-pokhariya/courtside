@@ -11,6 +11,7 @@
 import { useTexture } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { publicUrl } from '../../publicUrl.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
 import VenueEnvironment from '../shared/VenueEnvironment.jsx';
@@ -21,7 +22,7 @@ import { configureTexture, createFadeUniform, patchStreetMaterial, useOccluderFa
 
 export const look = { exposure: 1.0, bloom: 0.55, contrast: 0.06, saturation: 0.06 };
 
-const BASE = '/venues/gully/';
+const BASE = publicUrl('venues/gully/');
 // Sun: low (21°) from the south-west, down the square. The HDRI's own sun
 // (u = 0.611, 7.7° up) is spun to the same compass direction.
 const SUN_DIR = [-0.45, 0.36, 0.82];

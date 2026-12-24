@@ -6,6 +6,9 @@ import { defineConfig } from 'vite';
 // `npm run build` writes plain files to dist/ that any static host can serve
 // (Vercel, Netlify, GitHub Pages...).
 export default defineConfig({
+  // Addresses relative to the page, so the same build works at the root of a
+  // site and in a folder of one (aman-pokhariya.github.io/courtside/).
+  base: './',
   plugins: [react(), tailwindcss()],
   server: { port: 5190 },
   preview: { port: 4190 },

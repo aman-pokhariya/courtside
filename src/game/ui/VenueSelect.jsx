@@ -4,6 +4,7 @@
 // exists (public/venues/<id>/thumb.jpg), otherwise a colour sketch.
 import { useEffect, useState } from 'react';
 import { getCharacter } from '../characters/roster.js';
+import { publicUrl } from '../publicUrl.js';
 import { gameEvents } from '../state/events.js';
 import { store, useGameStore } from '../state/store.js';
 import { VENUES } from '../venues/registry.js';
@@ -19,7 +20,7 @@ function VenueThumb({ venue }) {
     >
       {!failed && (
         <img
-          src={`/venues/${venue.id}/thumb.jpg`}
+          src={publicUrl(`venues/${venue.id}/thumb.jpg`)}
           alt=""
           loading="lazy"
           className="absolute inset-0 h-full w-full object-cover"

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.1 — Playable online (2026-12-24)
+
+The game is online at [aman-pokhariya.github.io/courtside](https://aman-pokhariya.github.io/courtside/). It replaces the old portfolio page at that address.
+
+1. **Publishes itself.** After every push to `main`, GitHub runs the unit tests, builds the game and puts it online (`.github/workflows/deploy.yml`). If something fails, the version that is online stays.
+2. **Works in a folder of a website.** Models and pictures were loaded from addresses that start at the root of the site, such as `/models/player.glb`. Online the game lives in `/courtside/`, so none of them would have been found. All addresses now go through `publicUrl()` (`src/game/publicUrl.js`), and a new test finds any that don't.
+3. **The countdown also waits for the player.** The "LOADING" message used to go away as soon as the venue was ready. On a first visit the player's model could take a few seconds longer, so the screen stayed black, and in a timed game the countdown was already running.
+4. **Legend screen: a message instead of an empty stage.** While a legend downloads, the stage now says "Loading legend…". In a test, the longest freeze on a first visit went from 4.1 s to about 1.7 s, because the shaders are now compiled in the background (`characters/CharacterPreview.jsx`).
+5. **Less waiting before a game.** On Medium quality and up, the browser also compiled shaders that only Low uses. Without them the arena is ready after about 10 s instead of 11.7 s on a first visit (average of three tries, integrated AMD graphics). Later visits are faster, because the browser keeps the files and shaders.
+6. **Updates don't break an open game.** An update removes the old code files from the server. If you still have the game open and go to the next screen, the page now loads the new version by itself instead of staying blank (`src/main.jsx`).
+7. **New check for the finished build:** `node scripts/e2e/online.mjs` opens the menus and all ten venues the way a visitor gets them, and can check the live site too (see [TESTING.md](TESTING.md)).
+
 ## 2.2.0 — New bodies, moving clothes, new faces (2026-12-23)
 
 This version is about the characters. Until now the shorts were far too wide at the waist, the clothes didn't move, and the faces didn't look like the real players. These are the changes. [HOW-THE-PLAYERS-WORK.md](HOW-THE-PLAYERS-WORK.md) explains the technology in plain language.

@@ -1,10 +1,12 @@
+import { publicUrl } from '../publicUrl.js';
+
 // Prepare copies: useGLTF caches its source clips and multiple players can share them.
 export const PLAYER_ANIMATIONS = [
-  ['idle', '/models/anim-idle.glb'],
-  ['walk', '/models/anim-walk.glb'],
-  ['run', '/models/anim-jog.glb'],
-  ['sprint', '/models/anim-run.glb'],
-  ['jump', '/models/anim-jump.glb'],
+  ['idle', publicUrl('models/anim-idle.glb')],
+  ['walk', publicUrl('models/anim-walk.glb')],
+  ['run', publicUrl('models/anim-jog.glb')],
+  ['sprint', publicUrl('models/anim-run.glb')],
+  ['jump', publicUrl('models/anim-jump.glb')],
 ];
 
 export function preparePlayerClip(source, name, model, sourceRig) {

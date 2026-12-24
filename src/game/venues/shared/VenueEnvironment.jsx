@@ -2,7 +2,7 @@
 // This is what makes a venue look photographic: reflections in the rim,
 // the ball and the floor come from the real place in the photo.
 //
-//   <VenueEnvironment files="/venues/beach/sky_2k.hdr" background ground={{ height: 8, radius: 120 }} />
+//   <VenueEnvironment files={publicUrl('venues/beach/sky_2k.hdr')} background ground={{ height: 8, radius: 120 }} />
 //
 // files                    .hdr (or .exr) under public/venues/<id>/
 // background               true = show the photo as the sky; false = lighting only

@@ -13,11 +13,14 @@ import { ArchitectureBatch, tubeBetween } from '../../court/arenaArchitectureUti
 import { HOOPS } from '../../court/courtConfig.js';
 import Crowd from '../../graphics/Crowd.jsx';
 import { arenaPulse } from '../../graphics/arenaPulse.js';
+import { publicUrl } from '../../publicUrl.js';
 import HardwoodFloor from '../arena/HardwoodFloor.jsx';
 import { useArenaEvents } from '../arena/arenaRig.jsx';
 import Hoop from '../shared/Hoop.jsx';
 import VenueEnvironment from '../shared/VenueEnvironment.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
+
+const BASE = publicUrl('venues/gym/');
 
 export const look = { exposure: 1.0, bloom: 0.35, vignette: 0.45, contrast: 0.05, saturation: 0.02 };
 
@@ -52,7 +55,7 @@ const FLOOR_PAINT = {
 // ---------- textures ----------
 
 function useBlockTextures(width, height) {
-  const [diff, nor, rough] = useLoader(THREE.TextureLoader, ['/venues/gym/block_diff_1k.jpg', '/venues/gym/block_nor_gl_1k.jpg', '/venues/gym/block_rough_1k.jpg']);
+  const [diff, nor, rough] = useLoader(THREE.TextureLoader, [`${BASE}block_diff_1k.jpg`, `${BASE}block_nor_gl_1k.jpg`, `${BASE}block_rough_1k.jpg`]);
   return useMemo(() => {
     const make = (t, srgb) => {
       const c = t.clone();
@@ -426,7 +429,7 @@ export default function GymVenue({ quality, northNetPulseRef, southNetPulseRef, 
     <group>
       <color attach="background" args={['#2a2520']} />
       <fog attach="fog" args={['#3a3128', 55, 140]} />
-      <VenueEnvironment files="/venues/gym/school_hall_1k.hdr" background={false} environmentIntensity={0.55} rotationY={0.6} />
+      <VenueEnvironment files={`${BASE}school_hall_1k.hdr`} background={false} environmentIntensity={0.55} rotationY={0.6} />
       <hemisphereLight args={['#fff1dc', '#6b4a2b', 0.45]} />
       {/* Overhead high-bay lamps (no shadows) */}
       {[-12, 12].map((z) => (
@@ -434,7 +437,7 @@ export default function GymVenue({ quality, northNetPulseRef, southNetPulseRef, 
       ))}
       <VenueSun quality={quality} direction={SUN_DIR} intensity={2.3} color="#ffe2b6" softness={2.5} />
 
-      <HardwoodFloor quality={quality} base="/venues/gym/" size={[HALF_W * 2, HALF_L * 2]} paint={FLOOR_PAINT} lines={{ lines: '#f5efe2', lineWidth: 6, arcColor: '#f5efe2', wear: 0.15, seed: 4 }} gloss={0.7} roughness={0.5} clearcoatRoughness={0.3} />
+      <HardwoodFloor quality={quality} base={BASE} size={[HALF_W * 2, HALF_L * 2]} paint={FLOOR_PAINT} lines={{ lines: '#f5efe2', lineWidth: 6, arcColor: '#f5efe2', wear: 0.15, seed: 4 }} gloss={0.7} roughness={0.5} clearcoatRoughness={0.3} />
 
       <Hoop hoop={HOOPS[0]} netPulseRef={northNetPulseRef} quality={quality} variant="gym" net="nylon" />
       <Hoop hoop={HOOPS[1]} netPulseRef={southNetPulseRef} quality={quality} variant="gym" net="nylon" />

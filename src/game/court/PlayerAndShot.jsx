@@ -113,6 +113,7 @@ export default function PlayerAndShot({
   onShotResolved,
   onFeedback,
   onBallStateChange,
+  onReady,
 }) {
   const { camera, gl } = useThree();
   const heightScale = getHeightScale(character);
@@ -992,7 +993,7 @@ export default function PlayerAndShot({
 
   return (
     <group>
-      <HumanPlayer key={character.id} playerGroupRef={playerGroupRef} motionRef={motionRef} startPos={PLAYER_START} character={character} />
+      <HumanPlayer key={character.id} playerGroupRef={playerGroupRef} motionRef={motionRef} startPos={PLAYER_START} character={character} onReady={onReady} />
       <group ref={ballGroupRef} position={[0, 1, 8]}>
         <BasketballMesh tier={2} radius={PLAY_BALL_RADIUS} highlighted={false} />
       </group>

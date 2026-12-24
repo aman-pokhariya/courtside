@@ -14,12 +14,15 @@ import { applyBodyBuild } from '../characters/bodyBuild.js';
 import { dressLegendBody } from '../characters/bodyDress.js';
 import { loadHuman, retainHuman } from '../characters/human/humanAssets.js';
 import { getCharacter } from '../characters/roster.js';
+import { getQualityConfig } from '../graphics/quality.js';
 import ShaderWarmup from '../graphics/ShaderWarmup.jsx';
+import { publicUrl } from '../publicUrl.js';
+import { useGameStore } from '../state/store.js';
 import { PLAYER_ANIMATIONS, preparePlayerClip } from './playerAnimations.js';
 import { createDribbleRig, createLimbReach } from './dribbleRig.js';
 import { createShotRig } from './shotRig.js';
 
-export const MODEL_URL = '/models/player.glb';
+export const MODEL_URL = publicUrl('models/player.glb');
 const TARGET_HEIGHT = 1.88; // every legend is built at 1.88 m; the game scales the actor to their real height
 const LOCOMOTION_CLIPS = PLAYER_ANIMATIONS.filter(([name]) => name !== 'jump');
 
@@ -149,7 +152,8 @@ export function LegendModel({ motionRef, playerGroupRef, character }) {
   );
 }
 
-function ArticulatedHumanFallback({ motionRef, playerGroupRef, character }) {
+function ArticulatedHumanFallback({ motionRef, playerGroupRef, character, onReady }) {
+  useEffect(() => { onReady?.(); }, [onReady]);
   // Simple fallback figure, painted in the chosen legend's colours.
   const jerseyMap = useMemo(() => getAvatarMaterials(character).jersey.map, [character]);
   const SKIN = character.skin;
@@ -489,8 +493,10 @@ function checkModel() {
   return modelCheck;
 }
 
-export default function HumanPlayer({ playerGroupRef, motionRef, startPos, character: characterProp }) {
+// onReady is called once the legend (or the stand-in) can be drawn.
+export default function HumanPlayer({ playerGroupRef, motionRef, startPos, character: characterProp, onReady }) {
   const character = characterProp ?? getCharacter();
+  const postfx = useGameStore((s) => getQualityConfig(s.settings.quality).postfx);
   // Nothing is drawn while the check runs. The stand-in figure used to be
   // drawn first and thrown away a moment later, so its shaders were compiled
   // for nothing (and deleted mid-compile, which Chrome logged as warnings).
@@ -506,7 +512,7 @@ export default function HumanPlayer({ playerGroupRef, motionRef, startPos, chara
     };
   }, [hasGlb]);
 
-  const fallbackNode = <ArticulatedHumanFallback motionRef={motionRef} playerGroupRef={playerGroupRef} character={character} />;
+  const fallbackNode = <ArticulatedHumanFallback motionRef={motionRef} playerGroupRef={playerGroupRef} character={character} onReady={onReady} />;
 
   return (
     <group ref={playerGroupRef} position={startPos}>
@@ -515,7 +521,7 @@ export default function HumanPlayer({ playerGroupRef, motionRef, startPos, chara
           <Suspense fallback={null}>
             <LegendModel key={character.id} motionRef={motionRef} playerGroupRef={playerGroupRef} character={character} />
             {/* The model arrives after the first frame: compile its shaders in one go too. */}
-            <ShaderWarmup />
+            <ShaderWarmup onDone={onReady} postfx={postfx} />
           </Suspense>
         </ModelErrorBoundary>
       ) : (

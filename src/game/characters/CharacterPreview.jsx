@@ -5,10 +5,11 @@
 // the close-up, where it moves in and follows the head.
 import { ContactShadows, Environment, Lightformer, useGLTF } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Component, Suspense, useEffect, useMemo, useRef } from 'react';
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { LegendModel, MODEL_URL } from '../court/HumanPlayer.jsx';
 import { PLAYER_ANIMATIONS } from '../court/playerAnimations.js';
+import ShaderWarmup from '../graphics/ShaderWarmup.jsx';
 import { CELEBRATION_SECONDS } from './celebrationRig.js';
 import { getHeightScale } from './roster.js';
 
@@ -28,12 +29,16 @@ class PreviewBoundary extends Component {
     return { failed: true };
   }
 
+  componentDidCatch() {
+    this.props.onFail();
+  }
+
   render() {
     return this.state.failed ? null : this.props.children;
   }
 }
 
-function Turntable({ actorRef, character, spin, autoRotate, celebrate, angle, closeUp }) {
+function Turntable({ actorRef, character, spin, autoRotate, celebrate, angle, closeUp, onReady }) {
   const sinceSelect = useRef(0);
   const motionRef = useRef({
     speed: 0,
@@ -80,9 +85,11 @@ function Turntable({ actorRef, character, spin, autoRotate, celebrate, angle, cl
   const scale = getHeightScale(character);
   return (
     <group ref={actorRef} scale={scale} rotation={[0, angle ?? (autoRotate ? 0.5 : 0), 0]}>
-      <PreviewBoundary key={character.id}>
+      <PreviewBoundary key={character.id} onFail={onReady}>
         <Suspense fallback={null}>
           <LegendModel motionRef={motionRef} playerGroupRef={actorRef} character={character} />
+          {/* Without it the page freezes for seconds on a first visit. */}
+          <ShaderWarmup onDone={onReady} />
         </Suspense>
       </PreviewBoundary>
     </group>
@@ -154,6 +161,8 @@ export default function CharacterPreview({ character, className = '', autoRotate
   const actorRef = useRef(null);
   const spin = useRef({ dragging: false, lastX: 0, velocity: 0.42, pending: 0, rest: 0, untouched: true });
   useEffect(() => { spin.current.untouched = true; }, [view, character]);
+  const [readyId, setReadyId] = useState(null); // the legend that can be drawn
+  const onReady = useCallback(() => setReadyId(character.id), [character.id]);
 
   const onPointerDown = (event) => {
     spin.current.dragging = true;
@@ -208,10 +217,14 @@ export default function CharacterPreview({ character, className = '', autoRotate
         <spotLight position={[-2.4, 3.2, -3.2]} angle={0.6} penumbra={0.8} intensity={140} color={character.accent} />
         <spotLight position={[2.8, 2.2, -2.8]} angle={0.6} penumbra={0.8} intensity={55} color="#9cc8ff" />
         <pointLight position={[0, 0.6, 2.4]} intensity={3.5} color="#ffd9b8" />
-        <Turntable actorRef={actorRef} character={character} spin={spin} autoRotate={autoRotate} celebrate={celebrate} angle={angle} closeUp={view === 'face'} />
+        <Turntable actorRef={actorRef} character={character} spin={spin} autoRotate={autoRotate} celebrate={celebrate} angle={angle} closeUp={view === 'face'} onReady={onReady} />
         <CameraRig actorRef={actorRef} view={view} heightScale={heightScale} />
         <Stage accent={character.accent} />
       </Canvas>
+      {/* Appears only if it takes longer than a moment (slow connection, first visit). */}
+      {readyId !== character.id && (
+        <p className="pointer-events-none absolute inset-0 grid animate-fade-up place-items-center text-ink-400 [animation-delay:400ms]">Loading legend…</p>
+      )}
     </div>
   );
 }

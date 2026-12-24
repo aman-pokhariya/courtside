@@ -4,6 +4,7 @@
 // houses, a lifeguard tower and umbrellas. The low sun throws long shadows.
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { publicUrl } from '../../publicUrl.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
@@ -13,7 +14,7 @@ import Ocean from './Ocean.jsx';
 import { addDetailMap, cloneTextureSet, paintSlabCanvas, SkyDome, skyRotationFor, usePbrSet } from './outdoorKit.js';
 import PalmTrees from './PalmTrees.jsx';
 
-const BASE = '/venues/beach';
+const BASE = publicUrl('venues/beach');
 // Towards the sun: low in the north-west, over the sea (behind the north hoop, a bit left).
 const SUN_DIR = [-0.5, 0.29, -0.866];
 const SKY_SUN_AZIMUTH = 37.7; // where the sun is in sky_2k.hdr (measured)

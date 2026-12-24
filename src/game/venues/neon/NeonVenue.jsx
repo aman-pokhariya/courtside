@@ -13,6 +13,7 @@ import { MeshReflectorMaterial, useTexture } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { publicUrl } from '../../publicUrl.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
 import VenueEnvironment from '../shared/VenueEnvironment.jsx';
@@ -21,7 +22,7 @@ import { createFacadeMaterial, createGlowTexture, createUnitTowerGeometry, seede
 
 export const look = { exposure: 1.12, bloom: 0.95, bloomThreshold: 0.62, vignette: 0.62, contrast: 0.08, saturation: 0.1 };
 
-const BASE = '/venues/neon/';
+const BASE = publicUrl('venues/neon/');
 const FOG = '#14121d';
 const FENCE = { x: 17, z: 27.5, h: 4 };
 

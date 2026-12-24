@@ -4,8 +4,9 @@
 //   <legend>-head/-body/-hair.webp   their painted skin and hair map
 // File layout of .bin: [u32 header length][JSON header][raw arrays], see pack.mjs.
 import * as THREE from 'three';
+import { publicUrl } from '../../publicUrl.js';
 
-const FOLDER = '/models/humans/';
+const FOLDER = publicUrl('models/humans/');
 const VIEWS = { i16: Int16Array, u8: Uint8Array, u16: Uint16Array, u32: Uint32Array, f32: Float32Array };
 
 export function parsePack(buffer) {

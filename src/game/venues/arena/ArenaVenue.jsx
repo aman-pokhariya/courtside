@@ -17,6 +17,7 @@ import { ScorerPressTable } from '../../court/CourtsideFurniture.jsx';
 import StadiumSeating from '../../court/StadiumSeating.jsx';
 import Crowd from '../../graphics/Crowd.jsx';
 import LegendBanners from '../../graphics/LegendBanners.jsx';
+import { publicUrl } from '../../publicUrl.js';
 import Hoop from '../shared/Hoop.jsx';
 import VenueSun from '../shared/VenueSun.jsx';
 import { ArenaOverheadRig, useArenaEvents } from './arenaRig.jsx';
@@ -117,7 +118,7 @@ export default function ArenaVenue({ level, quality, northNetPulseRef, southNetP
       <hemisphereLight args={['#d9e3f2', '#3a2b1c', 0.2]} />
       <VenueSun quality={quality} direction={[0.2, 1, 0.12]} intensity={1.65} color="#fff6ea" softness={3.5} shadowIntensity={0.9} />
 
-      <HardwoodFloor quality={quality} base="/venues/arena/" size={[33, 53]} paint={FLOOR_PAINT} lines={{ lines: '#f6f3ea', lineWidth: 6 }} />
+      <HardwoodFloor quality={quality} base={publicUrl('venues/arena/')} size={[33, 53]} paint={FLOOR_PAINT} lines={{ lines: '#f6f3ea', lineWidth: 6 }} />
 
       <Hoop hoop={HOOPS[0]} netPulseRef={northNetPulseRef} quality={quality} variant="arena" net="nylon" />
       <Hoop hoop={HOOPS[1]} netPulseRef={southNetPulseRef} quality={quality} variant="arena" net="nylon" />

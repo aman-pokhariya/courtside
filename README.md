@@ -1,10 +1,12 @@
 # Courtside Legends
 
+### ▶ [Play it in your browser](https://aman-pokhariya.github.io/courtside/)
+
 **A 3D basketball game that runs in your browser.** Pick an all-time great and a venue (an NBA arena, a beach at sunset, an Indian gully court and seven more), hit the green on the shot meter, dunk, drain logo threes and chase records across four game modes.
 
 Courtside Legends is version 2 of Courtside, which started as my 3D basketball-court portfolio. The portfolio parts (projects, blog, admin dashboard, database) are gone; the [old version](https://github.com/aman-pokhariya/courtside/tree/ad744698f2b169b0653cb69069799490e074fd01) is still in the git history. What's left is a pure game that needs **no server and no database**: `npm run build` produces plain files that any static host can serve.
 
-## Quick start
+## Run it on your own computer
 
 You need Node.js 22.12 or newer.
 
@@ -23,6 +25,7 @@ npm run dev        # open http://localhost:5190
 | `npm test` | Runs the unit tests (rules, roster, audio, animation rigs) |
 | `node scripts/dev/shot.mjs <url> <file.png>` | Takes a screenshot of any page of the running dev server (needs Playwright, see [TESTING.md](TESTING.md)) |
 | `node scripts/e2e/smoke.mjs` | Clicks through the whole game in Microsoft Edge and saves screenshots (see [TESTING.md](TESTING.md)) |
+| `node scripts/e2e/online.mjs` | Checks the finished build, or the live site, the way a visitor gets it (see [TESTING.md](TESTING.md)) |
 
 ## How to play
 
@@ -78,7 +81,7 @@ Names, ratings, heights and kits are in [`src/game/characters/roster.js`](src/ga
 
 Every venue uses the same regulation court and hoop positions, so the rules and records are the same everywhere. Venues load only when you pick them. Skies, lighting and many surfaces come from real HDR photos and PBR textures from [Poly Haven](https://polyhaven.com) (CC0, free to use); [`public/venues/CREDITS.md`](public/venues/CREDITS.md) lists them.
 
-**Shortcut links** jump straight into a game, handy for testing or sharing: `http://localhost:5190/?legend=jordan&venue=gully&autostart=shootaround` (optional `&quality=low|medium|high|ultra`; `autostart` also takes `blitz`, `three-point` or `around-world`).
+**Shortcut links** jump straight into a game, handy for testing or sharing: [`https://aman-pokhariya.github.io/courtside/?legend=jordan&venue=gully&autostart=shootaround`](https://aman-pokhariya.github.io/courtside/?legend=jordan&venue=gully&autostart=shootaround). They work at `http://localhost:5190/` too (optional `&quality=low|medium|high|ultra`; `autostart` also takes `blitz`, `three-point` or `around-world`).
 
 ## Game modes
 
@@ -101,6 +104,7 @@ courtside/
 │   ├── App.jsx           Shows one screen at a time: title → legend → venue → mode → game
 │   └── game/
 │       ├── GameScreen.jsx    The game: canvas, rules, HUD, pause and results
+│       ├── publicUrl.js      The address of a file in public/ (use it for every model and picture)
 │       ├── state/            store.js (screens, settings, records), events.js (event bus), live.js (per-frame data)
 │       ├── modes/            scoring.js and modes.js: all the rules as plain, tested functions
 │       ├── characters/       roster.js (the legends) and the 3D legend bodies, celebrations, turntable
@@ -110,6 +114,7 @@ courtside/
 │       ├── effects/          3D particles (trails, fire, confetti, glass) and on-screen callouts
 │       ├── audio/            Every sound and both music tracks, generated in code (no audio files)
 │       └── ui/               Title, legend select, venue select, mode select, HUD, pause, results, settings
+├── .github/workflows/    deploy.yml: tests, builds and publishes the game after every push
 ├── scripts/humans/       Builds the legends' bodies, faces and jerseys (only needed to change them)
 └── tests/                Unit tests (node --test)
 ```
@@ -120,6 +125,10 @@ The parts talk through **events** instead of importing each other: the player co
 
 React 19, Vite 8, Tailwind CSS 4, three.js with React Three Fiber and drei, `@react-three/postprocessing`, and the Web Audio API.
 
-## Deploying
+## Publishing
 
-Run `npm run build` and upload the `dist/` folder to any static host (Vercel, Netlify, GitHub Pages or Cloudflare Pages). There are no environment variables or servers to set up.
+**It happens by itself.** Every push to `main` starts [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml): GitHub runs the unit tests, builds the game and puts it online at [aman-pokhariya.github.io/courtside](https://aman-pokhariya.github.io/courtside/). The [Actions page](https://github.com/aman-pokhariya/courtside/actions) shows how it went. If a test or the build fails, the version that is online stays as it was.
+
+In your own copy of this repository, first set **Settings → Pages → Source** to **GitHub Actions**.
+
+Any other static host works too (Vercel, Netlify, Cloudflare Pages): run `npm run build` and upload the `dist/` folder. It can sit at the root of a site or in a folder, and there are no environment variables or servers to set up.

@@ -10,6 +10,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { PLAYER_ANIMATIONS, preparePlayerClip } from '../../court/playerAnimations.js';
+import { publicUrl } from '../../publicUrl.js';
 import { applyBodyBuild } from '../bodyBuild.js';
 import { dressLegendBody } from '../bodyDress.js';
 import { getCharacter, getHeightScale } from '../roster.js';
@@ -54,7 +55,7 @@ floor.receiveShadow = true;
 scene.add(floor);
 
 const loader = new GLTFLoader();
-const [avatar, ...clips] = await Promise.all(['/models/player.glb', ...PLAYER_ANIMATIONS.map(([, url]) => url)].map((url) => loader.loadAsync(url)));
+const [avatar, ...clips] = await Promise.all([publicUrl('models/player.glb'), ...PLAYER_ANIMATIONS.map(([, url]) => url)].map((url) => loader.loadAsync(url)));
 const normalMap = await avatar.parser.getDependency('texture', 0).catch(() => null);
 await document.fonts.load('40px Anton').catch(() => {});
 

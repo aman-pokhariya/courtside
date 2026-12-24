@@ -13,6 +13,7 @@ import { MeshReflectorMaterial } from '@react-three/drei';
 import { useLoader } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { publicUrl } from '../../publicUrl.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { COURT_CANVAS } from '../shared/courtLines.js';
 
@@ -237,7 +238,7 @@ function tiled(texture, size, colorSpace) {
 // size: [width (x), length (z)] in metres. The court is centred in it.
 export default function HardwoodFloor({
   quality,
-  base = '/venues/arena/',
+  base = publicUrl('venues/arena/'),
   size = [33, 53],
   paint = {},
   lines = { lines: '#f7f4ec' },

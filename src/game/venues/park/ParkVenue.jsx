@@ -5,6 +5,7 @@
 import { useTexture } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { publicUrl } from '../../publicUrl.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
 import VenueEnvironment from '../shared/VenueEnvironment.jsx';
@@ -24,7 +25,7 @@ import {
   withOccluderFade,
 } from './natureKit.js';
 
-const BASE = '/venues/park/';
+const BASE = publicUrl('venues/park/');
 // Sun position measured from the HDRI (so shadows match the sky).
 const SUN_DIR = [0.7195, 0.4538, 0.5258];
 const SLAB = { x: 16.4, z: 26.6 };

@@ -16,6 +16,7 @@ import { useTexture } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { publicUrl } from '../../publicUrl.js';
 import { live } from '../../state/live.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
@@ -37,7 +38,7 @@ export const look = { exposure: 1.05, bloom: 0.6, bloomThreshold: 0.78, vignette
 const ROOF = { halfX: 26, halfZ: 36 };   // roof deck edge (the parapet sits here)
 const STREET_Y = -118;                    // street level far below
 const FOG_COLOR = '#1f1d33';
-const BASE = '/venues/rooftop/';
+const BASE = publicUrl('venues/rooftop/');
 
 // The camera normally stops at 220 m; the skyline needs a few kilometres.
 function useFarCamera(far) {

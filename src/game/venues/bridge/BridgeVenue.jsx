@@ -13,6 +13,7 @@
 import { useTexture } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { publicUrl } from '../../publicUrl.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
 import VenueEnvironment from '../shared/VenueEnvironment.jsx';
@@ -23,7 +24,7 @@ import { getChainLinkTexture, getCourtPaintTexture, getGraffitiAtlas, muralCellU
 
 export const look = { exposure: 1.05, bloom: 0.4, contrast: 0.08, saturation: -0.03 };
 
-const BASE = '/venues/bridge/';
+const BASE = publicUrl('venues/bridge/');
 const SUN_DIR = [0.5, 0.66, 0.56];
 const FOG = '#9ba4ad';
 

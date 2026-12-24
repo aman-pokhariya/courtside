@@ -4,6 +4,7 @@
 // partly-cloudy afternoon sky (Poly Haven HDR) with distant haze.
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { publicUrl } from '../../publicUrl.js';
 import { addDetailMap, cloneTextureSet, fbm, makeNoise2D, makeRockGeometry, paintSlabCanvas, seededRandom, SkyDome, skyRotationFor, usePbrSet } from '../beach/outdoorKit.js';
 import CourtLines from '../shared/CourtLines.jsx';
 import { VenueHoops } from '../shared/Hoop.jsx';
@@ -11,7 +12,7 @@ import VenueSun from '../shared/VenueSun.jsx';
 import { createCanyonMaterial } from './canyonMaterial.js';
 import { makeButteGeometry, makeMesaGeometry, mesaHeight, rimRadius, VALLEY_Y } from './canyonTerrain.js';
 
-const BASE = '/venues/canyon';
+const BASE = publicUrl('venues/canyon');
 // Towards the sun: afternoon sun high in the south-west (behind the usual camera, lighting the cliffs ahead).
 const SUN_DIR = [-0.384, 0.743, 0.548];
 const SKY_SUN_AZIMUTH = 34.3; // measured in sky_2k.hdr (48° elevation)

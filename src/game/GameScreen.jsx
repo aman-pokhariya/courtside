@@ -35,9 +35,10 @@ function canvasPropsFor(level) {
 }
 
 const COUNTDOWN_FROM = 3;
-// If a venue never reports that it is ready, start the game anyway after this.
-// It covers loading plus the shader compile (which gives up after 30 s).
-const VENUE_WAIT_MS = 50000;
+// If the venue or the legend never reports that it is ready, start the game
+// anyway after this. It covers loading plus the shader compile (which gives up
+// after 30 s).
+const MAX_WAIT_MS = 50000;
 // The game clock counts real time. A longer gap between its ticks means the
 // browser froze (loading, a background tab), and that time does not count.
 const MAX_CLOCK_STEP = 0.25;
@@ -81,12 +82,16 @@ export default function GameScreen() {
   modeRef.current = modeState;
   const [countdown, setCountdown] = useState(mode.id === 'shootaround' ? null : COUNTDOWN_FROM);
   const [paused, setPaused] = useState(false);
-  // The countdown waits until the venue has loaded, so the clock never runs
-  // while the browser is still busy building the scene.
+  // The countdown waits until the venue and the legend have both loaded, so the
+  // clock never runs while the browser is still downloading or building them.
   const [venueReady, setVenueReady] = useState(false);
+  const [legendReady, setLegendReady] = useState(false);
+  const [waitedEnough, setWaitedEnough] = useState(false);
+  const ready = (venueReady && legendReady) || waitedEnough;
   const onVenueReady = useCallback(() => setVenueReady(true), []);
+  const onLegendReady = useCallback(() => setLegendReady(true), []);
   useEffect(() => {
-    const timer = setTimeout(() => setVenueReady(true), VENUE_WAIT_MS);
+    const timer = setTimeout(() => setWaitedEnough(true), MAX_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
   const [results, setResults] = useState(null);
@@ -146,7 +151,7 @@ export default function GameScreen() {
   // 3-2-1-GO
   const announcedCountdown = useRef(null);
   useEffect(() => {
-    if (countdown === null || paused || !venueReady) return undefined;
+    if (countdown === null || paused || !ready) return undefined;
     if (announcedCountdown.current !== countdown) {
       announcedCountdown.current = countdown;
       gameEvents.emit('game:countdown', { value: countdown });
@@ -161,7 +166,7 @@ export default function GameScreen() {
       }
     }, countdown === 0 ? 650 : 800);
     return () => clearTimeout(timer);
-  }, [countdown, paused, venueReady, mode.id, character.id]);
+  }, [countdown, paused, ready, mode.id, character.id]);
 
   // ---- Game clock ----
   // Events are sent from here, not from inside a state updater, because React
@@ -343,18 +348,19 @@ export default function GameScreen() {
           onShotResolved={handleShotResolved}
           onFeedback={say}
           onBallStateChange={setBallState}
+          onReady={onLegendReady}
         />
         <PlayerGrounding level={level} />
         <EffectsLayer level={level} />
         <PostFx level={level} />
-        <FpsWatch level={level} ready={venueReady} onSlow={(fps) => say(`Running at ${fps} fps. For smoother play: Esc → Settings → Graphics: Medium.`)} />
+        <FpsWatch level={level} ready={ready} onSlow={(fps) => say(`Running at ${fps} fps. For smoother play: Esc → Settings → Graphics: Medium.`)} />
         {/* Last child: compiles the first scene's shaders before the first frame. */}
         <ShaderWarmup postfx={quality.getQualityConfig(level).postfx} />
       </Canvas>
 
       <ScreenFx />
 
-      {!venueReady && (
+      {!ready && (
         <div className="pointer-events-none absolute left-1/2 top-28 z-20 -translate-x-1/2 rounded-full bg-black/60 px-4 py-2 text-xs font-bold tracking-[0.25em] text-ink-100 backdrop-blur-sm" data-testid="venue-loading">
           LOADING {getVenue(venueId).name.toUpperCase()}…
         </div>

@@ -1,4 +1,4 @@
-// Pick where to play: ten venues, from an NBA arena to a beach at sunset
+// Pick where to play: eight venues, from an NBA arena to a beach at sunset
 // and a gully court. Arrow keys / mouse to browse, Enter or a second click
 // to continue. Each card shows a real screenshot of the venue when one
 // exists (public/venues/<id>/thumb.jpg), otherwise a colour sketch.
@@ -63,7 +63,7 @@ export default function VenueSelect() {
   };
 
   useEffect(() => {
-    const cols = window.innerWidth >= 1024 ? 5 : window.innerWidth >= 640 ? 3 : 2;
+    const cols = window.innerWidth >= 1024 ? 4 : 2;
     const onKey = (e) => {
       const move = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1, ArrowDown: cols, KeyS: cols, ArrowUp: -cols, KeyW: -cols }[e.code];
       if (move) {
@@ -91,7 +91,7 @@ export default function VenueSelect() {
         </span>
       </header>
 
-      <div className="relative z-10 mx-auto grid w-full max-w-7xl flex-1 content-center gap-3 p-5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 content-center gap-3 p-5 grid-cols-2 lg:grid-cols-4">
         {VENUES.map((venue, i) => {
           const selected = i === index;
           return (

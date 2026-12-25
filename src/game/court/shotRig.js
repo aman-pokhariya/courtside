@@ -124,14 +124,15 @@ export function createShotRig(scene, body = AVATAR_REST) {
     arm.hand.getWorldScale(scale);
     palmOffset.copy(arm.palmOffset).multiply(scale).applyQuaternion(rotation);
     actor.localToWorld(target.copy(palm)).sub(palmOffset);
-    if (side < 0) pole.set(-0.18, -0.86, 0.28 + 0.32 * pose.extension);
-    else pole.set(0.81, -0.53, 0.07);
+    const shoots = side === (pose.leads ?? -1);
+    if (shoots) pole.set(0.18 * side, -0.86, 0.28 + 0.32 * pose.extension);
+    else pole.set(0.81 * side, -0.53, 0.07);
     arm.reach(target, pole.applyQuaternion(actorRotation), strength);
     arm.elbow.getWorldQuaternion(parentRotation).invert();
     arm.hand.quaternion.slerp(rotation.premultiply(parentRotation), strength);
 
     for (const { bone, rest, joint } of arm.fingers) {
-      const curl = side < 0 ? 0.18 + 0.34 * pose.followThrough : 0.18 - 0.10 * pose.followThrough;
+      const curl = shoots ? 0.18 + 0.34 * pose.followThrough : 0.18 - 0.10 * pose.followThrough;
       deltaRotation.setFromEuler(euler.set(curl * (joint === 1 ? 0.75 : 1), 0, 0));
       bone.quaternion.slerp(rotation.copy(rest).multiply(deltaRotation), strength);
     }

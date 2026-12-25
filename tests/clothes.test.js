@@ -7,7 +7,7 @@ import { findPokes } from '../src/game/characters/dev/pokeCheck.mjs';
 import { getCharacter } from '../src/game/characters/roster.js';
 
 // The widest thighs, sleeves on arm and knee, the shortest shorts.
-for (const id of ['shaq', 'kobe', 'bird']) {
+for (const id of ['shaq', 'kobe', 'kyrie']) {
   test(`clothes: no skin shows through on ${id} while running and jumping`, async () => {
     const found = await findPokes(getCharacter(id), { names: ['run', 'sprint', 'jump'], seconds: 1, every: 9 });
     const parts = Map.groupBy(found, (f) => f.part);

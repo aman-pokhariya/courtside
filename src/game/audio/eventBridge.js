@@ -75,6 +75,7 @@ export function installAudioEventBridge() {
     }),
     gameEvents.on('shot:leave', () => sfx.release()),
     gameEvents.on('ball:dribble', ({ strength }) => sfx.dribble(strength)),
+    gameEvents.on('dribble:cross', ({ mine }) => { if (mine || Math.random() < 0.3) sfx.shoeSqueak(); }),
     gameEvents.on('shoe:squeak', () => sfx.shoeSqueak()),
     gameEvents.on('rim:hit', (hit) => sfx.rim(hit.strength ?? 0.7)),
     gameEvents.on('backboard:hit', (hit) => sfx.backboard(hit.strength ?? 0.7)),
@@ -109,6 +110,10 @@ export function installAudioEventBridge() {
         if (Math.random() < 0.6) sfx.announce(kind === 'block' ? pick(['Blocked!', 'Get that out of here!', 'Not today!']) : pick(['Stolen!', 'Picked clean!']));
       }
       if (kind === 'clock') sfx.buzzer();
+      if (kind === 'whistle' || kind === 'their-whistle') {
+        sfx.whistle();
+        setTimeout(() => (kind === 'whistle' ? sfx.cheer(0.4) : sfx.groan()), 350);
+      }
       if (kind === 'their-steal' || kind === 'their-block') {
         sfx.bounce(1);
         setTimeout(() => sfx.groan(), 120);

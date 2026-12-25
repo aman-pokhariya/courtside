@@ -16,8 +16,6 @@ export const VENUE_PICTURES = {
   rooftop: ['rooftop/sky', 'rooftop/skyline', ...set('rooftop/tiles', 'nor', 'rough'), ...set('rooftop/concrete')],
   park: ['park/sky', ...set('park/grass', 'diff'), ...set('park/leaves', 'diff', 'alpha'), ...set('shared/asphalt'), ...set('shared/bark', 'diff')],
   gym: ['gym/sky', ...set('gym/block'), ...set('gym/wood')],
-  bridge: ['bridge/sky', ...set('shared/asphalt'), ...set('bridge/concrete')],
   neon: ['neon/sky', ...set('shared/asphalt', 'diff', 'nor'), ...set('neon/brick'), ...set('neon/shutter', 'diff', 'nor')],
-  canyon: ['canyon/sky', ...set('canyon/ground'), ...set('canyon/rock', 'diff', 'nor'), ...set('shared/court')],
   snow: ['snow/sky', ...set('snow/snow'), ...set('snow/planks', 'diff', 'nor'), ...set('snow/twigs', 'diff', 'alpha'), ...set('shared/asphalt', 'nor'), ...set('shared/bark', 'diff')],
 };

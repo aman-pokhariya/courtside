@@ -6,8 +6,7 @@ import { useEffect } from 'react';
 import { getCharacter, ROSTER } from '../characters/roster.js';
 import { DIFFICULTIES } from '../match/brain.js';
 import { teamUniforms, wear } from '../match/teams.js';
-import { LENGTHS } from '../match/threes.js';
-import { MODES } from '../modes/modes.js';
+import { getRuleset, MODES, RULESETS } from '../modes/modes.js';
 import { gameEvents } from '../state/events.js';
 import { store, useGameStore } from '../state/store.js';
 import Badge from './Badge.jsx';
@@ -63,6 +62,7 @@ function VersusOptions({ mode }) {
   const rival = getCharacter(useGameStore((s) => s.rivalId));
   const difficulty = useGameStore((s) => s.difficulty);
   const length = useGameStore((s) => s.length);
+  const rules = useGameStore((s) => s.rules);
   const { mates, rivals } = useGameStore((s) => s.teams);
   const [ours, theirs] = teamUniforms(me, rival);
   const arrow = `${SMALL_BUTTON} w-11 text-lg`;
@@ -91,7 +91,8 @@ function VersusOptions({ mode }) {
         <button type="button" onClick={() => changeRival(1)} className={arrow} aria-label="Next opponent" data-testid="next-rival">›</button>
       </div>
       <Choice label="Difficulty" options={DIFFICULTIES} chosen={difficulty} onPick={store.pickDifficulty} testId="difficulty" />
-      {mode.teams && <Choice label="Length" options={LENGTHS.map(({ id, goal, minutes }) => ({ id, name: `To ${goal} · ${minutes} min` }))} chosen={length} onPick={store.pickLength} testId="length" />}
+      {mode.teams && <Choice label="Rules" options={RULESETS} chosen={rules} onPick={store.pickRules} testId="rules" />}
+      {mode.teams && <Choice label="Length" options={getRuleset(rules).lengths} chosen={length} onPick={store.pickLength} testId="length" />}
     </div>
   );
 }
@@ -100,8 +101,10 @@ export default function ModeSelect() {
   const character = getCharacter(useGameStore((s) => s.characterId));
   const records = useGameStore((s) => s.records);
   const modeId = useGameStore((s) => s.modeId);
+  const { rules: ruleset } = getRuleset(useGameStore((s) => s.rules));
   const index = Math.max(0, MODES.findIndex((mode) => mode.id === modeId));
   const chosen = MODES[index];
+  const rules = chosen.teams ? [...ruleset, ...chosen.rules] : chosen.rules;
 
   const choose = (i) => {
     store.set({ modeId: MODES[i].id });
@@ -174,11 +177,12 @@ export default function ModeSelect() {
           <h2 className="font-display text-4xl leading-none tracking-wide" style={{ color: chosen.accent }}>{chosen.name.toUpperCase()}</h2>
           <p className="text-sm leading-relaxed text-ink-100">{chosen.description}</p>
           <ul className="flex list-disc flex-col gap-1 pl-4 text-sm text-ink-300">
-            {chosen.rules.map((rule) => <li key={rule}>{rule}</li>)}
+            {rules.map((rule) => <li key={rule}>{rule}</li>)}
           </ul>
           {chosen.versus && <VersusOptions mode={chosen} />}
           <p className="text-sm text-ink-300">{records[chosen.id] && !chosen.versus && 'Record: '}<Record mode={chosen} record={records[chosen.id]} /></p>
-          <button type="button" data-testid="start-mode" onClick={start} className="menu-btn menu-btn-primary mt-1 py-3.5">Start</button>
+          {/* Always in sight, also when the rest needs scrolling. */}
+          <button type="button" data-testid="start-mode" onClick={start} className="menu-btn menu-btn-primary sticky bottom-4 mt-1 py-3.5">Start</button>
         </section>
       </div>
     </div>

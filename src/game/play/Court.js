@@ -8,7 +8,7 @@ import { getGreenWindow, getShotZone, withoutDunk } from '../modes/scoring.js';
 import { gameEvents } from '../state/events.js';
 import { live } from '../state/live.js';
 import { Ball } from './Ball.js';
-import { handUp, interceptChance, isGuarded, pressureOn, stealChance } from './defence.js';
+import { aimAt, handUp, interceptChance, isGuarded, isShielded, pressureOn, stealChance } from './defence.js';
 import { startDunk } from './moves/dunk.js';
 import { startFake } from './moves/fake.js';
 import { startJump } from './moves/jump.js';
@@ -17,7 +17,7 @@ import { chooseFinish, startLayup } from './moves/layup.js';
 import { startPass } from './moves/pass.js';
 import { REACH_RANGE, startReach, startStumble } from './moves/reach.js';
 import { startStepBack } from './moves/stepBack.js';
-import { flatDistance, hoopById, nearestHoop, rimPoint } from './space.js';
+import { flatDistance, hoopById, nearestHoop, rimPoint, toLocal } from './space.js';
 import { BODY_GAP, CATCH_HEIGHT, CATCH_HEIGHT_UP, CATCH_REACH, PICK_UP_HEIGHT, PICK_UP_REACH } from './tuning.js';
 
 // What a mode decides. Each one replaces the parts it needs.
@@ -33,16 +33,21 @@ export const DEFAULT_RULES = {
   allowShot: null,            // (player, finish) -> why this shot is not allowed, or null
   live: false,                // two teams: steals, blocks, rebounds and defenders who bother a shot
   area: COURT_BOUNDS,         // where players may go
-  chanceToSteal: null,        // (thief, holder, chance) -> another chance
+  chanceToSteal: null,        // (thief, holder, chance) -> another chance, 0 = not allowed now
   chanceToIntercept: null,    // (player, chance) -> another chance to catch a pass of the others
   blockReach: () => 0.36,     // (player) -> metres between the raised hand and the ball
   passTarget: null,           // (player) -> the teammate a pass goes to
   switchPlayer: null,         // () you want to control another teammate
   onStep: null,               // (dt) before every step: computer players and referees
   onBallTaken: null,          // (player) someone caught, picked up or was given the ball
-  onKnocked: null,            // ('steal' | 'block' | 'intercept', by, from)
+  onKnocked: null,            // ('strip' the ball is theirs | 'steal' it's loose | 'block' | 'intercept', by, from)
+  onReach: null,              // (thief, holder) somebody grabs at the ball
+  onContact: null,            // (runner, other, speed) one of the other team runs into somebody (m/s)
+  onGoaltending: null,        // (player, shot) touched on its way down into the basket; without it that's a block
+  onMissedReach: null,        // (thief, holder, how) 'dodged' the ball was in the other hand | 'body' hit the arm | 'air'
   onPass: null,               // (from, to) the ball has left the hands
   onFake: null,               // (player)
+  onHandChange: null,         // (player) the ball goes to their other hand
   onShotTaken: null,          // (shot)
   onShotResolved: null,       // (shot)
   onBallState: null,          // (state)
@@ -50,6 +55,8 @@ export const DEFAULT_RULES = {
 };
 
 const BLOCK_SECONDS = 0.4; // after that the ball is out of reach, or on its way down
+const SHOOTING = new Set(['charging', 'queued', 'shooting', 'layup', 'dunking']);
+const POKE = 0.35;         // how often a grab right beside the ball still touches it
 const hand = new Vector3();
 
 export class Court {
@@ -58,12 +65,15 @@ export class Court {
     this.me = null;           // the player you control
     this.focus = null;        // who the camera follows
     this.aimed = null;        // { to, risk }: where your pass would go
+    this.sight = null;        // { eye, way }: where the dot in the middle of your screen points
     this.ball = new Ball(this);
     this.rules = { ...DEFAULT_RULES };
     this.paused = false;
     this.locked = false;      // nobody can start anything (countdown, results)
     this.dead = false;        // the ball is not in play (between two points)
+    this.atLine = null;       // the player who shoots a free throw: nobody else may do anything
     this.quiet = false;       // no dribbling sounds (behind the menu)
+    this.autoHand = false;    // your player changes hands by itself when somebody grabs
     this.lastMade = false;
     // Read by the shot meter on screen.
     this.meter = { charging: false, power: 0, window: null, zone: null, live: null, insideSpot: true };
@@ -80,7 +90,7 @@ export class Court {
   control(player) {
     if (this.me && this.me !== player) {
       this.cancelShoot(this.me);
-      this.me.holdsShoot = this.me.shootsNext = false;
+      Object.assign(this.me, { holdsShoot: false, shootsNext: false, facing: null, ahead: 0 });
     }
     this.me = this.focus = player;
   }
@@ -92,6 +102,7 @@ export class Court {
     this.ball.velocity.set(0, 0, 0);
     this.ball.catching = 0;
     this.dead = false;
+    this.atLine = null;
     this.lastMade = false;
     this.meter.charging = false;
     this.meter.lastAt = 0;
@@ -115,16 +126,23 @@ export class Court {
 
   zoneOf(player, hoop = this.rules.hoopFor(player)) {
     const spot = getShotZone(player.character, player.position.x, player.position.z, hoop.rim);
+    if (this.atLine === player) return { ...spot, zone: 'free', three: false };
     return this.rules.noDunks ? withoutDunk(spot) : spot;
   }
 
-  get asleep() {
-    return this.paused || this.locked || this.dead;
+  // Is this player in the act of shooting? Until the feet are down again.
+  isShooting(player) {
+    return SHOOTING.has(player.action) || (this.ball.shot?.player === player && player.isInTheAir);
+  }
+
+  // Nobody can start anything now, or not this player.
+  isStopped(player) {
+    return this.paused || this.locked || this.dead || Boolean(this.atLine && this.atLine !== player);
   }
 
   // ready: the ball is in the shooting hand already.
   pressShoot(player = this.me, ready = false) {
-    if (this.asleep || !player) return;
+    if (!player || this.isStopped(player)) return;
     player.holdsShoot = true;
     if (player.action !== 'free') return;
     // Pressed while the ball is still on its way: shoot the moment it lands in
@@ -138,7 +156,7 @@ export class Court {
     const hoop = this.rules.hoopFor(player);
     const zone = this.zoneOf(player, hoop);
     const { spot, movementLocked, noDunks, pickFinish, allowShot } = this.rules;
-    const finish = spot || movementLocked ? null : pickFinish(player, chooseFinish(player, hoop, { noDunks, blocked: this.isGuarded(player) }));
+    const finish = spot || movementLocked || this.atLine ? null : pickFinish(player, chooseFinish(player, hoop, { noDunks, blocked: this.isGuarded(player) }));
     const no = allowShot?.(player, finish);
     if (no) {
       this.tell(player, no);
@@ -151,7 +169,7 @@ export class Court {
 
   // Fakes and step-backs. Not where you have to stand still or in a ring.
   startMove(start, player) {
-    if (this.asleep || player?.action !== 'free' || this.ball.holder !== player || this.rules.spot || this.rules.movementLocked) return;
+    if (this.isStopped(player) || player?.action !== 'free' || this.ball.holder !== player || this.rules.spot || this.rules.movementLocked || this.atLine) return;
     start(player, this);
   }
 
@@ -164,9 +182,16 @@ export class Court {
     this.startMove(startStepBack, player);
   }
 
+  // A crossover: the ball goes to the other hand.
+  changeHand(player = this.me) {
+    if (this.isStopped(player) || player?.action !== 'free' || this.ball.holder !== player || !player.changeHand()) return;
+    this.rules.onHandChange?.(player);
+    gameEvents.emit('dribble:cross', { mine: player === this.me });
+  }
+
   // To a teammate. Also out of a jump shot that you haven't let go yet.
   pass(player = this.me, to = this.rules.passTarget?.(player)) {
-    if (this.asleep || !to || to === player || this.ball.holder !== player) return;
+    if (this.isStopped(player) || this.atLine || !to || to === player || this.ball.holder !== player) return;
     if (player.action === 'charging') {
       player.action = 'free';
       player.relax();
@@ -214,35 +239,89 @@ export class Court {
 
   // Up with the arms: for a block or a rebound.
   jump(player = this.me) {
-    if (this.asleep || !this.rules.live || player?.action !== 'free' || this.ball.holder === player) return;
+    if (this.isStopped(player) || !this.rules.live || player?.action !== 'free' || player.isInTheAir || this.ball.holder === player) return;
     startJump(player, this);
   }
 
-  // A grab at the ball of somebody close by.
-  reach(player = this.me) {
-    const { holder } = this.ball;
-    if (this.asleep || !this.rules.live || player?.action !== 'free' || !holder || holder.team === player.team) return;
-    if (flatDistance(player.position, holder.position) < REACH_RANGE) startReach(player, this);
+  // Somebody grabs at the ball of this player: { victim, side, left }, see moves/reach.js
+  reachFor(player) {
+    for (const { move } of this.players) if (move?.reach?.victim === player && move.reach.left > 0) return move.reach;
+    return null;
   }
 
-  // Did the grab work? Called by the move.
-  grab(player) {
+  // Somebody grabs at the hand you have the ball in: change hands!
+  get threat() {
+    const { me } = this;
+    if (!me || this.ball.holder !== me) return null;
+    const reach = this.reachFor(me);
+    return reach?.side === me.hand ? reach : null;
+  }
+
+  // Is there somebody whose ball this player could grab at?
+  canReach(player = this.me) {
+    const { holder } = this.ball;
+    return Boolean(this.rules.live && holder && holder.team !== player.team && flatDistance(player.position, holder.position) < REACH_RANGE);
+  }
+
+  // What the dot in the middle of the screen points at: 'ball', 'near' or 'far',
+  // or null without a dot (phones, a free mouse).
+  get aim() {
+    return this.sight && aimAt(this.sight, this.ball.position);
+  }
+
+  // Would a grab with the dot get the ball right now?
+  get isOnBall() {
+    return this.canReach() && this.aim === 'ball' && !isShielded(this.me, this.ball.holder, this.ball.position);
+  }
+
+  // A grab at the ball of somebody close by. windUp: seconds in which everybody
+  // can see it coming (computer players).
+  reach(player = this.me, windUp = 0) {
+    if (this.isStopped(player) || player?.action !== 'free' || player.isInTheAir || !this.canReach(player)) return;
+    const { holder } = this.ball;
+    startReach(player, this, { windUp, aim: player === this.me ? this.aim : null });
+    this.rules.onReach?.(player, holder);
+  }
+
+  // How did the grab end? Called by the move. side: the hand that had the ball
+  // when it began, aim: what the dot pointed at then.
+  // 'strip' they have the ball, 'poke' it's loose, else see onMissedReach
+  grab(player, { side = null, aim = null } = {}) {
     const { ball } = this;
     const { holder } = ball;
-    if (!holder || holder.team === player.team || flatDistance(player.position, holder.position) > REACH_RANGE) return false;
-    if (holder.action === 'layup' || holder.action === 'dunking') return false; // the ball is up already
-    const chance = stealChance(player, holder);
-    if (Math.random() > (this.rules.chanceToSteal?.(player, holder, chance) ?? chance)) return false;
-    // Poked past the thief, so they have the best way to it.
+    if (!this.canReach(player)) return 'air';
+    const result = this.howGrabbed(player, holder, side, aim);
+    if (result !== 'strip' && result !== 'poke') {
+      this.rules.onMissedReach?.(player, holder, result);
+      return result;
+    }
     const [dx, dz] = [player.position.x - holder.position.x, player.position.z - holder.position.z];
     const length = Math.hypot(dx, dz) || 1;
     holder.noHands = 0.7;
-    if (holder.move) holder.end();
-    ball.knock((dx / length) * 3.1, 2.2, (dz / length) * 3.1);
     startStumble(holder, 0.4, Math.random() < 0.5 ? -1 : 1);
+    ball.shot = null; // let go of the button already, but not of the ball: no shot
     this.lastMade = false;
-    this.rules.onKnocked?.('steal', player, holder);
-    return true;
+    // Poked past the thief, so they have the best way to it.
+    if (result === 'poke') ball.knock((dx / length) * 3.1, 2.2, (dz / length) * 3.1);
+    this.rules.onKnocked?.(result === 'poke' ? 'steal' : 'strip', player, holder);
+    if (result === 'strip') {
+      player.end();
+      this.give(player);
+    }
+    return result;
+  }
+
+  howGrabbed(player, holder, side, aim) {
+    const { ball, rules } = this;
+    const chanceOf = (chance) => rules.chanceToSteal?.(player, holder, chance) ?? chance;
+    if (chanceOf(1) === 0) return 'air';
+    if (holder.action === 'layup' || holder.action === 'dunking') return 'body'; // the ball is up already
+    if (side !== null && holder.hand !== side) return 'dodged';
+    if (aim === 'ball') return isShielded(player, holder, ball.position) ? 'body' : 'strip';
+    if (aim === 'near') return Math.random() < POKE ? 'poke' : 'body';
+    if (aim === 'far') return 'air';
+    if (Math.random() < chanceOf(stealChance(player, holder, ball.position))) return Math.random() < 0.5 ? 'strip' : 'poke';
+    return Math.random() < 0.6 ? 'body' : 'air';
   }
 
   isGuarded(player) {
@@ -263,6 +342,12 @@ export class Court {
       if (player.team === shot.player.team || player.action !== 'jumping' || player.lift < 0.1) continue;
       if (handUp(hand, player).distanceTo(ball.position) > this.rules.blockReach(player)) continue;
       const rim = rimPoint(hoopById(shot.hoopId));
+      if (this.rules.onGoaltending && ball.velocity.y < 0 && ball.position.y > rim.y) {
+        // Too late for a block. It goes on into the basket (or beside it) by itself.
+        if (shot.made && !shot.tended) this.rules.onGoaltending(player, shot);
+        shot.tended = true;
+        return;
+      }
       const [dx, dz] = [player.position.x - rim.x, player.position.z - rim.z];
       const length = Math.hypot(dx, dz) || 1;
       const push = 3 + Math.random() * 1.8;
@@ -319,7 +404,8 @@ export class Court {
 
   // ---- the ball changes hands --------------------------------------------------
   give(player) {
-    player.bounce = 0;
+    // Into the hand on the side where the ball comes from.
+    player.takeIn(toLocal(hand, this.ball.position, player).x > 0.12 ? 1 : -1);
     player.guarding = null;
     this.ball.caught();
     this.ball.setState('held', player);
@@ -374,8 +460,10 @@ export class Court {
   }
 
   // ---- one step -------------------------------------------------------------------
+  // Browsers that round their clock can report two pictures at the same moment:
+  // then dt is 0, and nothing has moved.
   update(dt) {
-    if (this.paused || !this.me) return;
+    if (!dt || this.paused || !this.me) return;
     this.rules.onStep?.(dt);
     for (const player of this.players) {
       player.area = this.rules.area;
@@ -414,8 +502,14 @@ export class Court {
       const slip = overlap * 0.35;
       a.nudge((-x * overlap - z * slip) * share, (-z * overlap + x * slip) * share);
       b.nudge((x * overlap + z * slip) * (1 - share), (z * overlap - x * slip) * (1 - share));
-      // Pushing somebody costs speed: more the heavier they are.
       if (a.team === b.team) continue;
+      const { onContact } = this.rules;
+      if (onContact) {
+        const [mine, theirs] = [a.velocity.x * x + a.velocity.z * z, -b.velocity.x * x - b.velocity.z * z];
+        if (mine > 0) onContact(a, b, mine);
+        if (theirs > 0) onContact(b, a, theirs);
+      }
+      // Pushing somebody costs speed: more the heavier they are.
       a.bump(x, z, b.heft);
       b.bump(-x, -z, a.heft);
     }

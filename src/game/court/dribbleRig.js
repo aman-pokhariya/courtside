@@ -63,18 +63,14 @@ export function createDribbleRig(scene) {
   const hips = bone('Hips');
   const spine = bone('Spine');
   const neck = bone('Neck');
-  const arm = bone('RightArm');
-  const forearm = bone('RightForeArm');
-  const hand = bone('RightHand');
-  if (![hips, spine, neck, arm, forearm, hand].every(Boolean)) return null;
+  // side: -1 = right, 1 = left (x in player space)
+  const arms = [['Right', -1], ['Left', 1]].map(([name, side]) => {
+    const [upper, forearm, hand] = [bone(`${name}Arm`), bone(`${name}ForeArm`), bone(`${name}Hand`)];
+    if (!upper || !forearm || !hand) return null;
+    return { side, upper, forearm, hand, reach: createLimbReach(upper, forearm, hand), palmOffset: new Vector3(-0.005 * side, 0.06, 0.011) };
+  });
+  if (![hips, spine, neck, ...arms].every(Boolean)) return null;
 
-  const armReach = createLimbReach(arm, forearm, hand);
-  const balanceArm = bone('LeftArm');
-  const balanceForearm = bone('LeftForeArm');
-  const balanceHand = bone('LeftHand');
-  const balanceReach = balanceArm && balanceForearm && balanceHand
-    ? createLimbReach(balanceArm, balanceForearm, balanceHand)
-    : null;
   const legs = ['Left', 'Right'].map((side) => {
     const thigh = bone(`${side}UpLeg`);
     const shin = bone(`${side}Leg`);
@@ -86,8 +82,7 @@ export function createDribbleRig(scene) {
       footPosition: new Vector3(), footRotation: new Quaternion(), pole: new Vector3(),
     };
   }).filter(Boolean);
-  const rotations = [spine, neck, arm, forearm, hand, balanceArm, balanceForearm, ...legs.flatMap(({ thigh, shin, ankle }) => [thigh, shin, ankle])]
-    .filter(Boolean)
+  const rotations = [spine, neck, ...arms.flatMap(({ upper, forearm, hand }) => [upper, forearm, hand]), ...legs.flatMap(({ thigh, shin, ankle }) => [thigh, shin, ankle])]
     .map((joint) => ({ joint, base: new Quaternion() }));
   let baseHipY = 0;
   let posing = false;
@@ -99,10 +94,8 @@ export function createDribbleRig(scene) {
   const forward = new Vector3();
   const position = new Vector3();
   const scale = new Vector3();
-  const wristTarget = new Vector3();
-  const palmOffset = new Vector3(0.005, 0.06, 0.011);
+  const target = new Vector3();
   const armPole = new Vector3();
-  const balanceTarget = new Vector3();
 
   return {
     // Restore the raw pose before the mixer runs. If it skips an unchanged
@@ -122,7 +115,7 @@ export function createDribbleRig(scene) {
       actor.getWorldQuaternion(actorRotation);
       forward.set(0, 0, 1).applyQuaternion(actorRotation);
       const effort = MathUtils.clamp(speed / 8.6, 0, 1);
-      const { dip } = sample;
+      const { dip, side } = sample;
 
       for (const leg of legs) {
         leg.ankle.getWorldPosition(leg.footPosition);
@@ -149,27 +142,30 @@ export function createDribbleRig(scene) {
       // Let the running animation carry momentum. The bounce adds a small
       // shoulder shift while the head stays up to look down court.
       const lean = MathUtils.lerp(0.15, 0.065, effort) + 0.028 * dip;
-      spine.quaternion.premultiply(desiredRotation.setFromEuler(euler.set(lean * weight, (-0.025 - 0.018 * dip) * weight, (0.02 + 0.014 * dip) * weight)));
+      spine.quaternion.premultiply(desiredRotation.setFromEuler(euler.set(lean * weight, (0.025 + 0.018 * dip) * side * weight, (-0.02 - 0.014 * dip) * side * weight)));
       neck.quaternion.premultiply(desiredRotation.setFromEuler(euler.set(-0.58 * lean * weight, 0, 0)));
 
-      // The free arm still swings with the gait, but stays bent and near enough
-      // to the front of the body to steady the player during each bounce.
-      if (balanceReach) {
-        actor.localToWorld(balanceTarget.set(0.31 + 0.035 * effort, 1.06 + 0.08 * effort, 0.13 + 0.06 * effort));
-        armPole.set(0.6, -0.7, -0.3).applyQuaternion(actorRotation);
-        balanceReach(balanceTarget, armPole, weight * (0.34 + 0.12 * effort));
+      for (const arm of arms) {
+        const { palm, hold, flex, roll } = arm.side < 0 ? sample.right : sample.left;
+        if (hold < 1) {
+          // The free arm still swings with the gait, but stays bent and near enough
+          // to the front of the body to steady the player during each bounce.
+          actor.localToWorld(target.set(arm.side * (0.31 + 0.035 * effort), 1.06 + 0.08 * effort, 0.13 + 0.06 * effort));
+          armPole.set(0.6 * arm.side, -0.7, -0.3).applyQuaternion(actorRotation);
+          arm.reach(target, armPole, weight * (0.34 + 0.12 * effort) * (1 - hold));
+        }
+        if (hold <= 0) continue;
+        // The avatar's +Y hand axis points toward the fingertips and +Z faces
+        // the palm. Turn the fingers forward and the palm down over the ball.
+        desiredRotation.setFromEuler(euler.set(Math.PI / 2 + 0.19 * flex, -arm.side * roll, 0.09 * arm.side)).premultiply(actorRotation);
+        arm.hand.getWorldScale(scale);
+        position.copy(arm.palmOffset).multiply(scale).applyQuaternion(desiredRotation);
+        actor.localToWorld(target.copy(palm)).sub(position);
+        armPole.set(0.27 * arm.side, -0.8, -0.38).applyQuaternion(actorRotation);
+        arm.reach(target, armPole, weight * hold);
+        arm.forearm.getWorldQuaternion(parentRotation).invert();
+        arm.hand.quaternion.slerp(desiredRotation.premultiply(parentRotation), weight * hold);
       }
-
-      // The avatar's +Y hand axis points toward the fingertips and +Z faces
-      // the palm. Turn the fingers forward and the palm down over the ball.
-      desiredRotation.setFromEuler(euler.set(Math.PI / 2 + 0.19 * sample.wristFlex, 0, -0.09)).premultiply(actorRotation);
-      hand.getWorldScale(scale);
-      position.copy(palmOffset).multiply(scale).applyQuaternion(desiredRotation);
-      actor.localToWorld(wristTarget.copy(sample.palm)).sub(position);
-      armPole.set(-0.27, -0.8, -0.38).applyQuaternion(actorRotation);
-      armReach(wristTarget, armPole, weight);
-      forearm.getWorldQuaternion(parentRotation).invert();
-      hand.quaternion.slerp(desiredRotation.premultiply(parentRotation), weight);
     },
   };
 }

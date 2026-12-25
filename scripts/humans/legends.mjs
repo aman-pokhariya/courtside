@@ -74,14 +74,15 @@ export const LEGENDS = {
     'nose/nose-point-width-incr': 0.45, 'mouth/mouth-lowerlip-volume-incr': 0.45, 'mouth/mouth-upperlip-volume-incr': 0.3, 'mouth/mouth-scale-horiz-incr': 0.2,
     'eyes/l-eye-height2-decr': 0.45, 'neck/neck-scale-vert-incr': 0.4, 'neck/neck-scale-horiz-decr': 0.2, 'ears/l-ear-wing-incr': 0.45,
   },
-  // long jaw, long straight high-bridged nose, narrow eyes, thin lips
-  bird: {
-    ...build({ african: 0, age: 0.2, muscle: 0.62, weight: 0.4 }),
-    'expression/units/caucasian/mouth-open': -0.07,
-    'head/head-scale-horiz-decr': 0.3, 'head/head-rectangular': 0.5, 'head/head-scale-vert-incr': 0.3, 'chin/chin-height-incr': 0.4, 'chin/chin-prominent-incr': 0.2,
-    'nose/nose-scale-depth-incr': 0.5, 'nose/nose-scale-vert-incr': 0.55, 'nose/nose-hump-incr': 0.3, 'nose/nose-point-down': 0.15, 'nose/nose-point-width-incr': 0.2,
-    'mouth/mouth-upperlip-volume-decr': 0.45, 'mouth/mouth-lowerlip-volume-decr': 0.25, 'mouth/mouth-scale-horiz-incr': 0.25,
-    'eyes/l-eye-scale-decr': 0.3, 'eyes/l-eye-height2-decr': 0.3, 'eyebrows/eyebrows-trans-forward': 0.45, 'eyebrows/eyebrows-trans-down': 0.4, 'cheek/l-cheek-bones-incr': 0.3, 'ears/l-ear-scale-incr': 0.2,
+  // oval face with full cheeks, soft wide nose, full lips, calm eyes under thick brows
+  kyrie: {
+    ...build({ african: 0.78, age: 0.1, muscle: 0.74, weight: 0.45 }),
+    'head/head-oval': 0.5, 'head/head-round': 0.2, 'head/head-scale-horiz-decr': 0.12, 'head/head-scale-vert-incr': 0.1,
+    'chin/chin-width-incr': 0.12, 'chin/chin-prominent-incr': 0.2, 'chin/chin-height-incr': 0.15,
+    'cheek/l-cheek-bones-incr': 0.45, 'nose/nose-scale-horiz-incr': 0.32, 'nose/nose-flaring-incr': 0.35, 'nose/nose-point-width-incr': 0.5,
+    'mouth/mouth-lowerlip-volume-incr': 0.35, 'mouth/mouth-upperlip-volume-incr': 0.3, 'mouth/mouth-scale-horiz-incr': 0.2,
+    'eyebrows/eyebrows-trans-forward': 0.4, 'eyebrows/eyebrows-trans-down': 0.4, 'eyes/l-eye-height2-decr': 0.2, 'eyes/l-eye-corner1-up': 0.1, 'eyes/l-eye-scale-incr': 0.12,
+    'ears/l-ear-wing-incr': 0.2, 'neck/neck-scale-horiz-incr': 0.1,
   },
 };
 
@@ -141,11 +142,11 @@ export const LOOKS = {
     facialHair: { style: 'light-beard', color: '#110c09', cover: 0.56, density: 0.8, length: 2.8, shade: 0.32 },
     brows: { color: '#110c09', thickness: 0.95, density: 3.6 },
   },
-  bird: {
-    skin: '#d8a27f', fair: 1, age: 0.45, lips: [0.96, 0.78, 0.76],
-    eyes: 'blue', shells: {},
-    hair: { style: 'long', color: '#957546', line: { front: -2, nape: -14 }, fade: [-90, -60], shade: 0.6, density: 1.1, straight: true, volume: 17, fringe: 46, sides: -14, back: -104 },
-    facialHair: { style: 'mustache', color: '#6b4c28', density: 5.2, length: 4.4, width: 0.5, shade: 0.3 },
-    brows: { color: '#80603a', thickness: 0.85, density: 3.0 },
+  kyrie: {
+    skin: '#8c5839', fair: 0.18, age: 0.14, lips: [0.96, 0.72, 0.74],
+    eyes: 'brown', shells: { hair: { tile: 'curls', height: 12, layers: 15, size: 32, soft: true }, beard: { tile: 'curls', height: 5.5, layers: 10, size: 20, soft: true } },
+    hair: { style: 'curly', color: '#14100c', line: { front: -8, temples: 2 }, fade: [-34, 34], shade: 0.85, density: 1.4 },
+    facialHair: { style: 'full-beard', color: '#13100c', density: 1.7, length: 3.0, shade: 0.76 },
+    brows: { color: '#120e0a', thickness: 1.3, arch: 0.1, lift: -1.3, density: 5 },
   },
 };

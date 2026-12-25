@@ -11,10 +11,13 @@ import { clamp } from '../play/space.js';
 // (seconds). block: how close the hand has to come to the ball (metres). alert: how
 // far they may be out of position before they sprint (metres). drive: how much they
 // like to go to the rim.
+// The ball in the other hand: tell: seconds in which you can see a grab coming.
+// dodge: how often they change hands when you grab, care: how quickly they take the
+// ball away from the side you stand on. falls: how easily a crossover fools them.
 export const DIFFICULTIES = [
-  { id: 'easy', name: 'Easy', skill: 0.72, inPlay: 0.55, inTeam: 0.75, reaction: 0.48, pace: 0.85, contest: 0.35, bite: 0.8, steal: 7, stealing: 0.3, timing: 0.17, block: 0.2, alert: 1.6, drive: 0.75 },
-  { id: 'medium', name: 'Medium', skill: 0.94, inPlay: 1, inTeam: 1.25, reaction: 0.28, pace: 0.95, contest: 0.62, bite: 0.55, steal: 5.5, stealing: 0.45, timing: 0.12, block: 0.24, alert: 1.2, drive: 1 },
-  { id: 'hard', name: 'Hard', skill: 1.16, inPlay: 1.32, inTeam: 1.36, reaction: 0.17, pace: 1.03, contest: 0.88, bite: 0.25, steal: 4, stealing: 0.7, timing: 0.07, block: 0.29, alert: 0.65, drive: 1.05 },
+  { id: 'easy', name: 'Easy', skill: 0.72, inPlay: 0.55, inTeam: 0.75, reaction: 0.48, pace: 0.85, contest: 0.35, bite: 0.8, steal: 6, stealing: 0.55, timing: 0.17, block: 0.2, alert: 1.6, drive: 0.75, tell: 0.52, dodge: 0.2, care: 0.7, falls: 1.3 },
+  { id: 'medium', name: 'Medium', skill: 0.94, inPlay: 1, inTeam: 1.25, reaction: 0.28, pace: 0.95, contest: 0.62, bite: 0.55, steal: 4.3, stealing: 0.95, timing: 0.12, block: 0.24, alert: 1.2, drive: 1, tell: 0.42, dodge: 0.45, care: 1.6, falls: 1 },
+  { id: 'hard', name: 'Hard', skill: 1.16, inPlay: 1.32, inTeam: 1.36, reaction: 0.17, pace: 1.03, contest: 0.88, bite: 0.25, steal: 3.2, stealing: 1.35, timing: 0.07, block: 0.29, alert: 0.65, drive: 1.05, tell: 0.33, dodge: 0.7, care: 2.8, falls: 0.6 },
 ];
 export const getDifficulty = (id) => DIFFICULTIES.find((level) => level.id === id) ?? DIFFICULTIES[1];
 

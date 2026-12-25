@@ -10,6 +10,7 @@ export const GRAVITY = 15.5;
 export const PLAYER_RADIUS = 0.3;
 export const BODY_GAP = 0.66;     // two players can't get closer than this
 export const CELEBRATION_SECONDS = 1.9;
+export const BURST_SECONDS = 0.55;       // quicker after changing hands
 
 // Where a loose ball bounces back: this far outside the area players can
 // walk in, so a ball resting at the edge (even in a corner) is always within

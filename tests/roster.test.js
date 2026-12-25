@@ -12,13 +12,13 @@ import {
 } from '../src/game/characters/roster.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const STAT_KEYS = ['three', 'mid', 'inside', 'dunk', 'release', 'speed', 'handles'];
-const RULE_SIGNATURES = ['logo-range', 'air-time', 'mamba-mentality', 'high-release', 'money-ball'];
+const STAT_KEYS = ['three', 'mid', 'inside', 'dunk', 'release', 'speed', 'handles', 'ft'];
+const RULE_SIGNATURES = ['logo-range', 'air-time', 'mamba-mentality', 'high-release', 'ankle-breaker'];
 
 test('the roster has the requested legends, each listed once', () => {
   const ids = ROSTER.map((player) => player.id);
   assert.equal(new Set(ids).size, ids.length, 'unique ids');
-  for (const id of ['curry', 'jordan', 'kobe']) assert.ok(ids.includes(id), `${id} is playable`);
+  for (const id of ['curry', 'jordan', 'kobe', 'kyrie']) assert.ok(ids.includes(id), `${id} is playable`);
   assert.ok(ROSTER.length >= 6, 'a real choice of players');
   assert.ok(ids.includes(DEFAULT_CHARACTER_ID));
   assert.equal(getCharacter('not-a-player').id, ROSTER[0].id, 'unknown ids fall back to the first player');

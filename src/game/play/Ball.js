@@ -47,6 +47,8 @@ export class Ball {
   }
 
   setState(state, player = null) {
+    // In the hands of somebody else or on the way to them: that shot is over.
+    if (state === 'held' || state === 'pass') this.shot = null;
     this.holder = state === 'held' ? player : null;
     this.receiver = state === 'pass' ? player : null;
     if (this.state === state) return;

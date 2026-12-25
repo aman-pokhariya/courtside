@@ -1,13 +1,13 @@
 // A hoop: backboard, rim, net and whatever holds them up. Shared by every
-// venue, so all ten use the same rim position (gameplay depends on it).
+// venue, so all of them use the same rim position (gameplay depends on it).
 //
 //   <Hoop hoop={HOOPS[0]} netPulseRef={ref} quality={quality} variant="outdoor" net="chain" />
 //   <VenueHoops quality={quality} northNetPulseRef={a} southNetPulseRef={b} variant="street" net="torn" />
 //
-// variant  'arena'    glass board on a padded stanchion with LED edge lights and a shot clock (NBA)
+// variant  'arena'    glass board on a padded stanchion with LED edge lights and a clock (NBA)
 //          'gym'      glass board hung from a steel ceiling truss (school gym)
 //          'outdoor'  painted steel board on a gooseneck steel pole (parks, beach, rooftop)
-//          'street'   battered, rusty board on a rusty pole (gully, under the bridge)
+//          'street'   battered, rusty board on a rusty pole (gully, neon)
 // net      'nylon' | 'chain' (steel links that swing and rattle) | 'torn' | 'none'
 //
 // Optional look props (all have sensible defaults per variant):
@@ -27,7 +27,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { arenaPulse } from '../../graphics/arenaPulse.js';
 import { gameEvents } from '../../state/events.js';
-import { getBackboardMarkings, getShotClockTexture } from '../../court/arenaTextures.js';
+import { getBackboardMarkings, getHoopClock } from '../../court/arenaTextures.js';
 import { HOOPS } from '../../court/courtConfig.js';
 import { hoopObstacles } from '../../court/obstacles.js';
 import { live } from '../../state/live.js';
@@ -42,6 +42,8 @@ import {
 } from './hoopParts.js';
 
 const LED_IDLE = new THREE.Color('#ff7a1a');
+const LED_RED = new THREE.Color('#ff1508').multiplyScalar(6);
+const RED_MS = 1500; // the edge of the board is red when the time is up
 const BOARD_W = 2.3;
 const BOARD_H = 1.38;
 const BOARD_Y = 3.48;
@@ -79,7 +81,8 @@ function Beam({ from, to, size = 0.08, material, round = false }) {
 function ArenaSupport({ id, backboardZ, dirZ, hz, padColor, poleColor, ledMaterial, rimLightRef }) {
   const stanchionZ = backboardZ - dirZ * 2.2;
   const facing = dirZ < 0 ? Math.PI : 0;
-  const clockTexture = useMemo(getShotClockTexture, []);
+  const clock = useMemo(getHoopClock, []);
+  useFrame(() => clock.show(live.clock));
   return (
     <group>
       {/* Hydraulic stanchion base behind the baseline, with padding */}
@@ -122,7 +125,7 @@ function ArenaSupport({ id, backboardZ, dirZ, hz, padColor, poleColor, ledMateri
       </mesh>
       <mesh position={[0, 4.46, backboardZ + dirZ * 0.15]} rotation={[0, facing, 0]}>
         <planeGeometry args={[0.64, 0.3]} />
-        <meshBasicMaterial map={clockTexture} color={[1.6, 1.6, 1.6]} toneMapped={false} />
+        <meshBasicMaterial map={clock.texture} color={[1.6, 1.6, 1.6]} toneMapped={false} />
       </mesh>
 
       {/* Rim light so the hoop always reads against the dark stands */}
@@ -369,6 +372,13 @@ export default function Hoop({
     if ((z < 0 ? 'north' : 'south') === id) brokenUntil.current = performance.now() + 4000;
   }), [id, boardStyle]);
 
+  const redUntil = useRef(0);
+  useEffect(() => {
+    const red = () => { redUntil.current = performance.now() + RED_MS; };
+    const offs = [gameEvents.on('game:buzzer', red), gameEvents.on('match:call', (call) => { if (call.kind === 'clock') red(); })];
+    return () => offs.forEach((off) => off());
+  }, []);
+
   const chain = netType === 'chain';
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
@@ -401,6 +411,7 @@ export default function Hoop({
       const pulse = hit > 0.01 ? (0.55 + 0.45 * Math.sin(t * 26)) * hit : 0;
       ledMaterial.color.copy(arenaPulse.fire ? arenaPulse.color : LED_IDLE).lerp(arenaPulse.color, hit);
       ledMaterial.color.multiplyScalar(1.4 + pulse * 5);
+      if (performance.now() < redUntil.current) ledMaterial.color.copy(LED_RED);
       if (rimLightRef.current) rimLightRef.current.intensity = 5 + hit * 22;
     }
   });

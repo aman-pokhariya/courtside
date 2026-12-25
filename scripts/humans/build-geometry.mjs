@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { smoothstep } from '../../src/game/characters/lookMath.js';
 import { facialHair, scalp } from './faceZones.mjs';
 import { HEAD_UV, headFaces, neutralHead, vertexNormals } from './headMap.mjs';
-import { cornrows, headband, longHair, skull } from './headwear.mjs';
+import { cornrows, headband, skull } from './headwear.mjs';
 import { PANEL, drape, jerseyCut, liftOffSkin, ribbedEdge, tailorJersey } from './jersey.mjs';
 import { LEGENDS, LOOKS } from './legends.mjs';
 import { loadAvatar, loadBase, loadRig, loadTarget, loadWeights, morph } from './makehuman.mjs';
@@ -316,19 +316,17 @@ function hairFaces(look) {
   };
 }
 
-// Headband, braids, long hair: built on this legend's own skull.
+// Headband and braids: built on this legend's own skull.
 function wear(shape, look, eyeY) {
   const mm = shape.map((v, i) => (v - (i % 3 === 1 ? eyeY : 0)) * 1000);
   const head = skull(mm, [...isHeadFace], (v) => earPart(v) > 0.97);
   const pieces = {};
   if (look.headband) pieces.band = headband(head, look.headband);
   if (look.hair.style === 'cornrows') pieces.braids = cornrows(head, look.hair, look.headband);
-  if (look.hair.style === 'long') pieces.long = longHair(head, look.hair);
   const arrays = {};
   const metres = (list) => Int16Array.from(list, (v, i) => Math.round(((v / 1000 + (i % 3 === 1 ? eyeY : 0)) / RANGE) * 32767));
   for (const [name, piece] of Object.entries(pieces)) {
     arrays[`${name}.position`] = metres(piece.position);
-    if (piece.inner) arrays[`${name}.inner`] = metres(piece.inner);
     arrays[`${name}.uv`] = Float32Array.from(piece.uv);
     arrays[`${name}.index`] = Uint16Array.from(piece.index);
   }

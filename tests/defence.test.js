@@ -5,7 +5,7 @@ import test from 'node:test';
 import { getCharacter, ROSTER } from '../src/game/characters/roster.js';
 import { HOOPS } from '../src/game/court/courtConfig.js';
 import { Court, DEFAULT_RULES } from '../src/game/play/Court.js';
-import { guardedEase, inFront, isGuarded, pressureBy, stealChance } from '../src/game/play/defence.js';
+import { aimAt, guardedEase, inFront, isGuarded, isShielded, pressureBy, stealChance } from '../src/game/play/defence.js';
 import { airTime, leapOf } from '../src/game/play/moves/jump.js';
 import { chooseFinish } from '../src/game/play/moves/layup.js';
 import { Player } from '../src/game/play/Player.js';
@@ -122,29 +122,136 @@ test('a jump far away or much too early blocks nothing', () => {
   }
 });
 
-test('a grab knocks the ball loose, or leaves the defender off balance', () => {
-  const hit = newDuel({ rules: { chanceToSteal: () => 1 } });
-  hit.court.reach(hit.b);
-  assert.equal(hit.b.action, 'reaching');
-  hit.until(() => hit.log.length > 0, 1);
-  assert.deepEqual(hit.log[0], ['steal', hit.b, hit.a]);
-  assert.equal(hit.court.ball.holder, null);
-  assert.ok(hit.a.noHands > 0.5, 'you can not just take it back');
-  // The thief has the best way to it.
-  hit.until(() => hit.court.ball.holder, 3, () => {
-    const { position } = hit.court.ball;
-    for (const player of [hit.a, hit.b]) {
-      const away = flatDistance(player.position, position) || 1;
-      Object.assign(player.wish, { x: (position.x - player.position.x) / away, z: (position.z - player.position.z) / away, gear: 'sprint' });
+test('a grab takes the ball or knocks it loose, or leaves the defender off balance', () => {
+  const seen = new Set();
+  for (let i = 0; i < 80 && seen.size < 2; i += 1) {
+    const { court, a, b, log, until } = newDuel({ rules: { chanceToSteal: () => 1 } });
+    court.reach(b);
+    assert.equal(b.action, 'reaching');
+    until(() => log.length > 0, 1);
+    const [how, by, from] = log[0];
+    assert.deepEqual([by, from], [b, a]);
+    assert.ok(a.noHands > 0.5, 'you can not just take it back');
+    seen.add(how);
+    if (how === 'strip') assert.equal(court.ball.holder, b);
+    else {
+      assert.equal(court.ball.holder, null);
+      // The thief has the best way to it.
+      until(() => court.ball.holder, 3, () => {
+        const { position } = court.ball;
+        for (const player of [a, b]) {
+          const away = flatDistance(player.position, position) || 1;
+          Object.assign(player.wish, { x: (position.x - player.position.x) / away, z: (position.z - player.position.z) / away, gear: 'sprint' });
+        }
+      });
     }
-  });
-  assert.equal(hit.court.ball.holder, hit.b);
+    assert.equal(court.ball.holder, b);
+  }
+  assert.deepEqual([...seen].sort(), ['steal', 'strip'], 'both happen');
 
   const miss = newDuel({ rules: { chanceToSteal: () => 0 } });
   miss.court.reach(miss.b);
   const seconds = miss.until(() => miss.b.action === 'free', 2);
   assert.ok(seconds > 0.6, `${seconds}`);
   assert.equal(miss.court.ball.holder, miss.a);
+});
+
+test('a grab in the moment before the ball leaves the hand: no shot, and the ball stays in play', () => {
+  for (let wait = 0; wait < 0.34; wait += 0.04) {
+    const { court, a, b, log, until } = newDuel({ rules: { chanceToSteal: () => 1 } });
+    court.pressShoot();
+    until(() => a.charge.value >= 0.74, 3);
+    court.releaseShoot(a, 0.74);
+    assert.ok(court.ball.shot, 'let go of the button');
+    let time = 0;
+    until(() => (time += STEP) > wait, 1);
+    court.reach(b);
+    until(() => log.length > 0, 2);
+    if (log[0][0] === 'shot') continue; // too late, it was in the air
+    assert.equal(court.ball.shot, null);
+    until(() => court.ball.holder, 4);
+    assert.equal(court.ball.holder, b);
+    assert.ok(!log.some(([what]) => what === 'shot'), 'it does not count as a try');
+    let last = a.lift;
+    until(() => a.action === 'free', 2, () => { assert.ok(a.lift <= last, 'down again at once'); last = a.lift; });
+    assert.equal(last, 0);
+    until(() => (time += STEP) > 3, 4, () => assert.equal(a.lift, 0, 'and nobody jumps without a ball'));
+  }
+});
+
+test('jumping again only works with both feet on the floor', () => {
+  const { court, a, b, until } = newDuel({ gap: 6 });
+  court.pressShoot();
+  until(() => a.charge.value >= 0.74, 3);
+  court.releaseShoot(a, 0.74);
+  until(() => court.ball.state !== 'held', 2);
+  assert.ok(a.isInTheAir && a.action === 'free');
+  court.jump(a);
+  assert.equal(a.action, 'free', 'still in the air');
+  until(() => !a.isInTheAir, 1);
+  court.jump(a);
+  assert.equal(a.action, 'jumping');
+  until(() => a.action === 'free', 2);
+  let highest = 0;
+  let time = 0;
+  until(() => (time += STEP) > 1, 2, () => { highest = Math.max(highest, a.lift); });
+  assert.equal(highest, 0, 'no second hop afterwards');
+  assert.equal(b.action, 'free');
+});
+
+test('a grab goes for one hand: with the ball in the other one it misses, and the defender stumbles', () => {
+  const missed = [];
+  const stumbles = (me) => {
+    const { court, a, b, log, until } = newDuel({ me, rules: { chanceToSteal: () => 1, onMissedReach: (thief, holder, how) => missed.push(how) } });
+    court.reach(b, 0.4); // everybody can see it coming for 0.4 s
+    assert.equal(court.threat?.victim, a);
+    until(() => court.threat.left < 0.35, 1);
+    assert.equal(court.ball.holder, a, 'not yet');
+    court.changeHand();
+    assert.equal(court.threat, null, 'now it goes for the wrong hand');
+    until(() => b.action === 'stumbling', 1);
+    assert.equal(missed.at(-1), 'dodged');
+    const seconds = until(() => b.action === 'free', 3);
+    assert.deepEqual([court.ball.holder, log.length], [a, 0]);
+    return seconds;
+  };
+  const usual = stumbles('curry');
+  assert.ok(usual > 0.8, `${usual}`);
+  assert.ok(stumbles('kyrie') > usual * 1.2, 'longer against the ankle breaker');
+});
+
+test('the dot: on the ball a grab always gets it, unless your body is in the way', () => {
+  const eye = { x: 0, y: 1.7, z: 0 };
+  const at = (x, y, z) => ({ eye, way: { x: x / Math.hypot(x, y, z), y: y / Math.hypot(x, y, z), z: z / Math.hypot(x, y, z) } });
+  const ball = { x: 0.3, y: 0.7, z: -3 };
+  assert.equal(aimAt(at(0.3, -1, -3), ball), 'ball');
+  assert.equal(aimAt(at(0.45, -1, -3), ball), 'ball', 'a little help');
+  assert.equal(aimAt(at(0.72, -1, -3), ball), 'near');
+  assert.equal(aimAt(at(1.4, -1, -3), ball), 'far');
+  assert.equal(aimAt(at(-0.3, 1, 3), ball), 'far', 'behind you');
+
+  assert.ok(isShielded({ position: { x: 0, z: -10 } }, { position: { x: 0, z: -9 } }, { x: 0.05, z: -8.6 }));
+  assert.ok(!isShielded({ position: { x: 0, z: -10 } }, { position: { x: 0, z: -9 } }, { x: 0.35, z: -9.3 }));
+
+  // You are the defender now and look at the ball, or beside it.
+  const grab = (dx) => {
+    const { court, a, b, log, until } = newDuel({ rules: { chanceToSteal: (thief, holder, chance) => chance } });
+    const missed = [];
+    court.rules.onMissedReach = (thief, holder, how) => missed.push(how);
+    court.control(b);
+    court.update(STEP);
+    const from = { x: b.position.x, y: 2.2, z: b.position.z - 4 };
+    const { x, y, z } = court.ball.position;
+    const way = { x: x + dx - from.x, y: y - from.y, z: z - from.z };
+    const length = Math.hypot(way.x, way.y, way.z);
+    court.sight = { eye: from, way: { x: way.x / length, y: way.y / length, z: way.z / length } };
+    const sure = court.isOnBall;
+    court.reach();
+    until(() => log.length + missed.length > 0, 1);
+    return [sure, log[0]?.[0] ?? missed[0], court.ball.holder === a];
+  };
+  for (let i = 0; i < 12; i += 1) assert.deepEqual(grab(0), [true, 'strip', false]);
+  for (let i = 0; i < 4; i += 1) assert.deepEqual(grab(1.6), [false, 'air', true]);
 });
 
 test('nobody grabs from far away, from a teammate or without a live game', () => {
@@ -167,7 +274,7 @@ test('stealing is easier for quick hands and harder from a good ball handler', (
     return stealChance(b, a);
   };
   assert.ok(chance('iverson', 'shaq') > chance('shaq', 'shaq'));
-  assert.ok(chance('kobe', 'iverson') < chance('kobe', 'bird'));
+  assert.ok(chance('kobe', 'iverson') < chance('kobe', 'lebron'));
   for (const { id } of ROSTER) for (const other of ROSTER) {
     const value = chance(id, other.id);
     assert.ok(value >= 0.06 && value <= 0.6, `${id} ${other.id} ${value}`);
@@ -196,7 +303,7 @@ test('a rebound can be caught in the air with a jump, and is out of reach withou
 
 test('everybody jumps higher the better they dunk, and lands where they should', () => {
   const heights = ROSTER.map((character) => {
-    const { court, b, until } = newDuel({ other: character.id === 'curry' ? 'curry' : character.id, me: 'bird', gap: 3 });
+    const { court, b, until } = newDuel({ other: character.id, me: 'kobe', gap: 3 });
     let top = 0;
     court.jump(b);
     const seconds = until(() => b.action === 'free', 2, () => { top = Math.max(top, b.lift); });

@@ -45,7 +45,7 @@ This runs in a **shader**, a tiny program that the graphics card runs for every 
 
 > **Picture this:** print the same small dots on many sheets of clear plastic and stack the sheets with tiny gaps. From the side, the dots look like standing hairs.
 
-**Hair.** Drawing 100,000 single hairs would be too slow. Instead, the scalp is drawn many times, each copy a little further out, and every copy shows only small dots. This is called **shell texturing**, and games use it for fur and grass too. Iverson's braids and Bird's longer hair are modelled shapes with a hair texture.
+**Hair.** Drawing 100,000 single hairs would be too slow. Instead, the scalp is drawn many times, each copy a little further out, and every copy shows only small dots. This is called **shell texturing**, and games use it for fur and grass too. Iverson's braids are modelled shapes with a hair texture.
 
 **Eyes.** Each eye is a ball with a clear bulge in front, and the iris lies a little deeper, so it shifts when you look from the side. Lids shade the eye, players blink at random moments, and the eyes make tiny movements, because perfectly still eyes look dead.
 
@@ -89,6 +89,8 @@ A recording doesn't fit right away, because our players have other arm and leg l
 
 1. **Copy the angles, not the places.** If the knee of the recorded person bends by 40 degrees, our player's knee bends by 40 degrees too. This is called **retargeting**, and a script does it once, ahead of time ([`scripts/motion/`](scripts/motion/)).
 2. **Correct hands and feet.** With longer legs, the same angles can push a shoe into the floor. So the game asks the question the other way round: the foot has to be *here*, so how far must the knee bend? This is **inverse kinematics**. It's how you reach for a cup: you think about the cup, not about your elbow. The same trick keeps both hands on the ball.
+
+**Dribbling is not a recording.** The game works out where the ball is from the time since the last bounce, and then puts the hand on it. For a change of hands it draws a new path: from one hand down to the floor in front of the feet, and up into the other. A layup with the left hand is the recording for the right one, with left and right swapped, like in a mirror ([`dribbleMotion.js`](src/game/court/dribbleMotion.js)).
 
 ## 6. The crowd
 

@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 // to depend on width alone, so a phone held sideways (wider than 768 px) got
 // keyboard help and no way to move or shoot.
 const COARSE_QUERY = '(pointer: coarse)';
+export const isCoarsePointer = () => typeof window !== 'undefined' && !!window.matchMedia?.(COARSE_QUERY).matches;
 export function useCoarsePointer() {
-  const [coarse, setCoarse] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(COARSE_QUERY).matches);
+  const [coarse, setCoarse] = useState(isCoarsePointer);
   useEffect(() => {
     const mq = window.matchMedia?.(COARSE_QUERY);
     if (!mq) return undefined;
@@ -58,29 +59,54 @@ function VirtualJoystick({ joystick }) {
   );
 }
 
-const SmallButton = ({ onPress, children, label }) => (
+const SmallButton = ({ onPress, children, label, ref }) => (
   <button
+    ref={ref}
     type="button"
     tabIndex={-1}
     aria-label={label}
     onPointerDown={(e) => { e.preventDefault(); onPress(); }}
-    className="grid size-14 touch-none place-items-center rounded-full border border-white/30 bg-black/55 text-[11px] font-black tracking-wide active:scale-95"
+    className="grid size-14 touch-none place-items-center rounded-full border border-white/30 bg-black/55 text-[11px] font-black tracking-wide active:scale-95 data-[now=true]:border-red-400 data-[now=true]:bg-red-600"
   >
     {children}
   </button>
 );
 
+// Changes hands. It turns red while somebody grabs at the hand with the ball.
+function HandButton({ controls }) {
+  const button = useRef(null);
+  useEffect(() => {
+    let frame;
+    const loop = () => {
+      frame = requestAnimationFrame(loop);
+      const now = String(Boolean(controls.court.threat));
+      // The button is gone a moment before this loop stops.
+      if (button.current && button.current.dataset.now !== now) button.current.dataset.now = now;
+    };
+    loop();
+    return () => cancelAnimationFrame(frame);
+  }, [controls]);
+  return <SmallButton ref={button} onPress={() => controls.changeHand()} label="Change hands">HAND</SmallButton>;
+}
+
 // defending: the buttons are for jumping and stealing. recall: there is a button
 // that brings the ball back. teams: ... or one to pass, and in defence to play
 // another teammate.
+//
+// Two rows and not three: the shot meter is right above them on a phone.
 export default function TouchControls({ coarse, controls, defending = false, recall = true, teams = false }) {
   const { court, joystick } = controls;
+  const back = !defending && <SmallButton onPress={() => court.stepBack()} label="Step back">BACK</SmallButton>;
+  const other = recall ? <SmallButton onPress={() => court.recallBall()} label="Get the ball back">BALL</SmallButton>
+    : teams && !defending ? <SmallButton onPress={() => controls.pass()} label="Pass">PASS</SmallButton> : null;
   return (
     <div className={`absolute right-4 bottom-6 left-4 flex items-end justify-between ${coarse ? '' : 'md:hidden'}`} data-hud="touch">
       <VirtualJoystick joystick={joystick} />
       <div className="pointer-events-auto grid grid-cols-[auto_auto] items-end justify-items-center gap-2.5" data-hud="touch-right">
-        {recall ? <SmallButton onPress={() => court.recallBall()} label="Get the ball back">BALL</SmallButton> : !teams || defending ? <span /> : <SmallButton onPress={() => controls.pass()} label="Pass">PASS</SmallButton>}
-        {!defending ? <SmallButton onPress={() => court.stepBack()} label="Step back">BACK</SmallButton> : teams ? <SmallButton onPress={() => controls.switchPlayer()} label="Play another teammate">SWAP</SmallButton> : <span />}
+        <div className="relative">
+          {other ? <>{other}{back && <div className="absolute right-full bottom-0 mr-2.5">{back}</div>}</> : back}
+        </div>
+        {!defending ? <HandButton controls={controls} /> : teams ? <SmallButton onPress={() => controls.switchPlayer()} label="Play another teammate">SWAP</SmallButton> : <span />}
         <SmallButton onPress={() => controls.trick()} label={defending ? 'Grab at the ball' : 'Fake a shot'}>{defending ? 'STEAL' : 'FAKE'}</SmallButton>
         <button
           type="button"

@@ -1,6 +1,6 @@
 // Geometry and textures for the hoops (see Hoop.jsx): a real knotted net
 // (diamond mesh), chain links, and painted / rusty backboard faces.
-// Everything is generated in code and cached, so ten venues cost nothing extra.
+// Everything is generated in code and cached, so more venues cost nothing extra.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 

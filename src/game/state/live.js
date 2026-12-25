@@ -1,5 +1,8 @@
 import { Vector3 } from 'three';
 
+// The clock above the hoops of the arena while nobody plays.
+export const RESTING_CLOCK = { main: '24', label: 'SHOT CLOCK' };
+
 // Values that change every frame. React state would re-render 60 times a
 // second, so per-frame data lives in this plain object instead. The court
 // (play/Court.js) WRITES it; effects, venues and HUD code only READ it
@@ -20,6 +23,9 @@ export const live = {
     heightM: 1.88,
   },
   players: [],            // everyone on the court (play/Player.js)
+  // What the clock above the hoops of the arena shows (court/hoopClock.js):
+  // main: the big digits, top: smaller ones above them, label: small text
+  clock: RESTING_CLOCK,
   camera: {
     trauma: 0,            // 0..1; add to it for screen shake, it decays by itself
   },

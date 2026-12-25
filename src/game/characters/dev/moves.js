@@ -36,6 +36,21 @@ const SCRIPTS = {
   run: { at: [-3, -9], go: [6, -9.2], gear: 'run', when: 99 },
   dash: { at: [-4, -9], go: [7, -9.2], gear: 'sprint', when: 99 },
   dunkstand: { at: [0.8, -17.4], gear: 'run', when: 99, press: 'shoot', still: true },
+  // Changing hands. hand: 1 = the ball starts in the left one, after: pictures
+  // until the button (where the ball is then: 43 in the hand, 28 rising, 14 falling)
+  cross: { at: [0, -12.5], gear: 'run', when: 99, press: 'changeHand', still: true, after: 43 },
+  crossback: { at: [0, -12.5], gear: 'run', when: 99, press: 'changeHand', still: true, hand: 1, after: 43 },
+  crossrise: { at: [0, -12.5], gear: 'run', when: 99, press: 'changeHand', still: true, after: 28 },
+  crossfall: { at: [0, -12.5], gear: 'run', when: 99, press: 'changeHand', still: true, after: 14 },
+  crossrun: { at: [0, -5], gear: 'run', when: 9, press: 'changeHand' },
+  leftrun: { at: [0, -5], gear: 'run', when: 9, hand: 1 },
+  leftstand: { at: [0, -12.5], gear: 'run', when: 99, still: true, hand: 1 },
+  leftshot: { at: [0, -12.5], gear: 'run', when: 99, press: 'shoot', still: true, hand: 1 },
+  leftfake: { at: [0, -12.5], gear: 'run', when: 99, press: 'fake', still: true, hand: 1 },
+  leftfinger: { at: [1.6, -12], gear: 'run', when: 2.6, press: 'shoot', hand: 1 },
+  lefteuro: { at: [3.2, -10], go: [-1.6, -17], gear: 'sprint', when: 3.9, press: 'shoot', hand: 1 },
+  leftfloater: { at: [1, -11], gear: 'run', when: 3.9, press: 'shoot', hand: 1 },
+  leftpower: { at: [1, -17.4], gear: 'run', when: 99, press: 'shoot', still: true, hand: 1 },
   // Defence, against somebody (a grey post) with the ball. go: which way they slide.
   guard: { at: [0, -12], foe: [0, -10.8] },
   left: { at: [0, -12], foe: [0, -10.8], slide: [1, 0] },
@@ -137,6 +152,7 @@ for (let r = 0; r < rows.length; r += 1) {
   court.setPlayers([player]);
   court.quiet = true;
   player.place(...script.at, RIM);
+  if (script.hand) player.takeIn(script.hand);
   const foe = script.foe && new Player(getCharacter('curry'), { team: 1 });
   post.visible = Boolean(foe);
   if (foe) {
@@ -164,7 +180,7 @@ for (let r = 0; r < rows.length; r += 1) {
     if (foe && script.slide) foe.place(player.position.x + 0.1, player.position.z + 1.2, RIM);
     if (foe) post.position.set(foe.position.x, 0.95, foe.position.z);
     const distance = Math.hypot(RIM.x - player.position.x, RIM.z - player.position.z);
-    if (clock === null && distance <= (script.when ?? 99) && f > 30) {
+    if (clock === null && distance <= (script.when ?? 99) && f > (script.after ?? 30)) {
       clock = 0;
       if (script.press === 'shoot') court.pressShoot(player);
       else if (script.press) court[script.press](player);

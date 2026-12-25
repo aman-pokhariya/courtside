@@ -41,10 +41,10 @@ test('a uniform changes the shirt and the shorts, not the shoes or the number', 
 });
 
 test('who else is on the court', () => {
-  const picked = { characterId: 'curry', rivalId: 'jordan', teams: { mates: ['shaq', 'kobe'], rivals: ['bird', 'durant'] } };
+  const picked = { characterId: 'curry', rivalId: 'jordan', teams: { mates: ['shaq', 'kobe'], rivals: ['kyrie', 'durant'] } };
   assert.deepEqual(getCast(getMode('shootaround'), picked), []);
   assert.deepEqual(getCast(getMode('one-on-one'), picked), [{ id: 'jordan', team: 1 }]);
   const cast = getCast(getMode('three-on-three'), picked);
-  assert.deepEqual(cast.map(({ id, team }) => `${id} ${team}`), ['shaq 0', 'kobe 0', 'jordan 1', 'bird 1', 'durant 1']);
+  assert.deepEqual(cast.map(({ id, team }) => `${id} ${team}`), ['shaq 0', 'kobe 0', 'jordan 1', 'kyrie 1', 'durant 1']);
   assert.equal(new Set(cast.map(({ uniform }) => uniform.jersey)).size, 2);
 });

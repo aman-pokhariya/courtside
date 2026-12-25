@@ -10,7 +10,7 @@ import { loadHumanFiles, loadModel } from '../src/game/characters/dev/loadForNod
 import { getCharacter, getHeightScale, getOverall, getSpeedFactor, ROSTER } from '../src/game/characters/roster.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const STAT_KEYS = ['three', 'mid', 'inside', 'dunk', 'release', 'speed', 'handles'];
+const STAT_KEYS = ['three', 'mid', 'inside', 'dunk', 'release', 'speed', 'handles', 'ft'];
 const BUILD_KEYS = ['shoulders', 'torso', 'arms', 'legs', 'head'];
 
 test('roster: every legend has a unique id, name, number and valid stats', () => {

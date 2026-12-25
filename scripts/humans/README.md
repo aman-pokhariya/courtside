@@ -58,7 +58,7 @@ How 3,000 people fit into a game that also has to run on a laptop:
 | `refine.mjs` | Adds points where the mesh is too coarse, and cuts it along a line (used for the jersey) |
 | `build-geometry.mjs` | Puts everything together and writes `base.bin` (shared) and `<legend>.bin` |
 | `jersey.mjs` | Tailors the jersey: cuts it, flattens it for printing, drapes it over each body, adds the ribbed edges |
-| `headwear.mjs` | Headbands, braids and long hair, measured on each skull |
+| `headwear.mjs` | Headbands and braids, measured on each skull |
 | `faceZones.mjs` | Where hairlines, beards and brows sit |
 | `headMap.mjs` | Which spot of the head every pixel of the face picture belongs to |
 | `occlusion.mjs` | How much open air every point sees (nostrils and ears stay dark) |

@@ -6,16 +6,17 @@
 import { MathUtils, Vector3 } from 'three';
 import { getHeightScale, getSpeedFactor } from '../characters/roster.js';
 import { COURT_BOUNDS } from '../court/courtConfig.js';
-import { advanceDribblePhase, createDribbleSample, sampleDribble } from '../court/dribbleMotion.js';
+import { advanceDribblePhase, createCross, createDribbleSample, crossSeconds, sampleCross, sampleDribble, startCross } from '../court/dribbleMotion.js';
 import { pushOut } from '../court/obstacles.js';
 import { createShotPose, SHOT_LAND_SECONDS } from '../court/shotMotion.js';
 import { gameEvents } from '../state/events.js';
 import { live } from '../state/live.js';
 import { isPreparing, updateJumpShot } from './moves/jumpShot.js';
 import { clamp, wrapAngle, yawTo } from './space.js';
-import { ACCEL, CELEBRATION_SECONDS, DECEL, PLAYER_RADIUS, RUN_SPEED, SLIDE_RECORDED, SLIDE_SPEED, SPRINT_SPEED, WALK_SPEED } from './tuning.js';
+import { ACCEL, BURST_SECONDS, CELEBRATION_SECONDS, DECEL, PLAYER_RADIUS, RUN_SPEED, SLIDE_RECORDED, SLIDE_SPEED, SPRINT_SPEED, WALK_SPEED } from './tuning.js';
 
 const GEARS = { walk: WALK_SPEED, run: RUN_SPEED, sprint: SPRINT_SPEED };
+const CROSS_QUICKER = { 'ankle-breaker': 0.76, crossover: 0.88 }; // signatures
 
 let count = 0;
 
@@ -29,6 +30,8 @@ export class Player {
     this.speedFactor = getSpeedFactor(character);
     this.heft = this.heightScale ** 3 * character.build.torso ** 2; // hard to push away (Shaq 2.9, Curry 0.8)
     this.accel = character.signature?.id === 'crossover' ? ACCEL * 1.8 : ACCEL;
+    // How long it takes to change hands (Irving 0.76, Curry 1, Shaq 1.14).
+    this.crossing = (1.34 - character.stats.handles * 0.0034) * (CROSS_QUICKER[character.signature?.id] ?? 1);
 
     this.position = new Vector3();
     this.velocity = new Vector3();
@@ -43,6 +46,7 @@ export class Player {
     this.area = COURT_BOUNDS;   // where they may go
     this.lookAt = null;         // a point to face while standing, or null
     this.guarding = null;       // defence: the point to stay in front of, or null
+    this.facing = null;         // the body keeps this yaw (seen through its eyes), or null
     this.noHands = 0;           // seconds until they can catch the ball again
 
     // 'free' | the jump shot: 'charging' 'queued' 'shooting' 'lowering' |
@@ -51,6 +55,11 @@ export class Player {
     this.action = 'free';
     this.move = null;           // the running move: { update(dt), charging, release() }
     this.bounce = 0;            // dribble: 0..1 through one bounce
+    this.hand = -1;             // the ball is in the right (-1) or the left hand (1)
+    this.cross = createCross(); // on its way from one hand to the other
+    this.crossesNext = false;   // ... and back again right after it
+    this.burst = 0;             // seconds that they're quicker after that
+    this.ahead = 0;             // 0..1: the ball further in front (seen through your own eyes)
     this.dribble = createDribbleSample();
     this.pose = createShotPose(); // hands, ball and stance while not dribbling
     this.poseTime = -1;         // seconds since the throw of a jump shot began, -1 = none
@@ -64,7 +73,7 @@ export class Player {
 
     // Recorded moves on top of the walking and running (court/moveRig.js): the
     // low stance of a defender, and above it a running move.
-    const layer = (name) => ({ name, time: 0, weight: 0 });
+    const layer = (name) => ({ name, time: 0, weight: 0, mirror: false });
     this.stance = { guard: layer('guard'), left: layer('slideLeft'), right: layer('slideRight') };
     this.recorded = layer('drive');
 
@@ -78,12 +87,16 @@ export class Player {
       isDribbling: false,
       celebration: this.celebration,
       layers: [this.stance.guard, this.stance.left, this.stance.right, this.recorded],
+      // You look through these eyes: then the head isn't drawn. head: where its
+      // joint is, in the player's own space (written by court/legendBody.js)
+      view: { on: false, head: new Vector3(0, 1.62, 0.06) },
     };
   }
 
   // Shows a recorded move at a moment of the recording. It fades out by itself.
-  play(name, time, weight = 1) {
-    Object.assign(this.recorded, { name, time, weight });
+  // mirror: with left and right swapped
+  play(name, time, weight = 1, mirror = false) {
+    Object.assign(this.recorded, { name, time, weight, mirror });
   }
 
   // Moves a little without walking there, but not off the court or into a pole.
@@ -108,6 +121,11 @@ export class Player {
     return this.action === 'charging' || Boolean(this.move?.charging);
   }
 
+  // Not back on the floor yet, after a jump shot for example.
+  get isInTheAir() {
+    return this.lift > 0.03;
+  }
+
   // Puts the player somewhere else, looking at a point.
   place(x, z, lookAt) {
     this.position.set(x, 0, z);
@@ -125,7 +143,8 @@ export class Player {
     this.action = 'free';
     this.move = null;
     this.poseTime = -1;
-    this.bounce = 0;
+    this.takeIn(-1);
+    this.burst = 0;
     this.gather.elapsed = 0;
     this.gather.waiting = false;
     this.celebration.active = false;
@@ -136,13 +155,39 @@ export class Player {
 
   relax() {
     this.pose.strength = this.pose.rightGrip = this.pose.leftGrip = this.pose.lift = 0;
+    this.pose.leads = -1;
+  }
+
+  // Gets the ball in the right (-1) or left hand (1).
+  takeIn(hand) {
+    this.hand = hand;
+    this.bounce = 0;
+    this.cross.active = this.crossesNext = false;
+    sampleDribble(this.dribble, 0, this.speed, hand, this.ahead);
+  }
+
+  // A crossover: the ball goes to the other hand. Pressed again near the end of
+  // one, the next follows by itself.
+  changeHand() {
+    const { cross } = this;
+    if (cross.active) {
+      if (cross.time > crossSeconds(cross) * 0.4) this.crossesNext = true;
+      return false;
+    }
+    this.hand *= -1;
+    startCross(cross, this.dribble, this.bounce, this.hand, this.crossing);
+    this.burst = BURST_SECONDS;
+    this.celebration.active = false;
+    return true;
   }
 
   // Takes over the body until `end` is called.
   begin(action, move) {
     this.action = action;
     this.move = move;
+    this.poseTime = -1;
     this.celebration.active = false;
+    this.cross.active = this.crossesNext = false;
   }
 
   end() {
@@ -154,9 +199,10 @@ export class Player {
   update(dt, court) {
     const preparing = isPreparing(this);
     const inShotStance = this.poseTime >= 0 && this.poseTime < SHOT_LAND_SECONDS + 0.06;
-    const canMove = !this.move && !preparing && this.action !== 'lowering' && !inShotStance && !court.rules.movementLocked;
+    const canMove = !this.move && !preparing && this.action !== 'lowering' && !inShotStance && !court.rules.movementLocked && !court.atLine;
 
     this.noHands = Math.max(0, this.noHands - dt);
+    this.burst = Math.max(0, this.burst - dt);
     if (!this.move) this.walk(dt, canMove);
     this.squeakShoes(dt);
     this.turn(dt, preparing || this.action === 'shooting');
@@ -167,7 +213,7 @@ export class Player {
     if (this.move) this.move.update(dt);
     else {
       updateJumpShot(this, dt, court);
-      this.lean += -this.lean * Math.min(1, dt * 12);
+      this.lean += (this.sway() - this.lean) * Math.min(1, dt * 12);
       this.recorded.time += dt;
       this.recorded.weight = Math.max(0, this.recorded.weight - dt / 0.2);
     }
@@ -178,6 +224,13 @@ export class Player {
     this.motion.speed = this.speed;
     this.motion.moveState = planted || this.speed <= 0.15 ? 'idle' : this.speed > 6.4 ? 'sprint' : this.speed > 3.2 ? 'run' : 'walk';
     this.celebrate(dt);
+  }
+
+  // During a crossover: the shoulders go one way, then the player goes the other.
+  sway() {
+    const { active, time, side } = this.cross;
+    if (!active) return 0;
+    return time < crossSeconds(this.cross) * 0.45 ? 0.15 * side : -0.13 * side;
   }
 
   // Defence, low and facing the ball. Sprinting, they turn round and run.
@@ -191,8 +244,9 @@ export class Player {
     const wants = canMove && length > 0.08;
     if (wants) this.celebration.active = false;
     const top = this.guarding && gear === 'run' ? SLIDE_SPEED : GEARS[gear];
-    const target = wants ? top * this.speedFactor * this.pace * Math.min(1, length) : 0;
-    const blend = Math.min(1, dt * (wants ? this.accel : DECEL));
+    const quicker = this.burst > 0 ? 1 : 0;
+    const target = wants ? top * this.speedFactor * this.pace * (1 + 0.12 * quicker) * Math.min(1, length) : 0;
+    const blend = Math.min(1, dt * (wants ? this.accel * (1 + 0.5 * quicker) : DECEL));
     this.velocity.x = MathUtils.lerp(this.velocity.x, wants ? (x / length) * target : 0, blend);
     this.velocity.z = MathUtils.lerp(this.velocity.z, wants ? (z / length) * target : 0, blend);
     this.speed = Math.hypot(this.velocity.x, this.velocity.z);
@@ -246,6 +300,9 @@ export class Player {
       const [x, , z] = this.charge.hoop.rim;
       target = Math.atan2(x - this.position.x, z - this.position.z);
       rate = 14;
+    } else if (this.facing !== null) {
+      target = this.facing;
+      rate = 18;
     } else if (this.isSliding) {
       target = yawTo(this.position, this.guarding);
       rate = 12;
@@ -260,17 +317,39 @@ export class Player {
   bounceBall(dt, court, preparing) {
     // A shot can only begin once the ball has come up into the hand.
     const waiting = preparing && this.gather.waiting;
+    const { cross } = this;
     this.motion.isDribbling = court.ball.holder === this && !this.move && (this.action === 'free' || waiting);
-    if (!this.motion.isDribbling) return;
-    const before = this.bounce;
-    const next = advanceDribblePhase(before, dt, this.speed);
-    const caught = waiting && next < before;
-    this.bounce = caught ? 0 : next;
-    if (before < 0.49 && this.bounce >= 0.49 && !court.quiet) gameEvents.emit('ball:dribble', { strength: 0.55 + this.speed / 16 });
-    sampleDribble(this.dribble, this.bounce, this.speed, -1);
+    if (!this.motion.isDribbling) {
+      cross.active = false;
+      return;
+    }
+    let caught = false;
+    let onFloor = false;
+    if (cross.active) {
+      const before = cross.time;
+      cross.time += dt;
+      onFloor = before < cross.down && cross.time >= cross.down;
+      cross.active = cross.time < crossSeconds(cross);
+      if (cross.active) sampleCross(this.dribble, cross, this.speed, this.ahead);
+      else {
+        this.bounce = 0;
+        caught = waiting;
+      }
+    } else {
+      const before = this.bounce;
+      const next = advanceDribblePhase(before, dt, this.speed);
+      caught = waiting && next < before;
+      this.bounce = caught ? 0 : next;
+      onFloor = before < 0.49 && this.bounce >= 0.49;
+    }
+    if (onFloor && !court.quiet) gameEvents.emit('ball:dribble', { strength: 0.55 + this.speed / 16 });
+    if (!cross.active) sampleDribble(this.dribble, this.bounce, this.speed, this.hand, this.ahead);
     if (caught) {
-      this.gather.waiting = false;
+      this.gather.waiting = this.crossesNext = false;
       this.gather.from.copy(this.dribble.ball);
+    } else if (this.crossesNext && !cross.active && this.action === 'free') {
+      this.crossesNext = false;
+      court.changeHand(this);
     }
   }
 

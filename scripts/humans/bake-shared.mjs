@@ -2,9 +2,8 @@
 //   node scripts/humans/bake-shared.mjs
 //   pores.webp      a 2 cm tile of skin: pore and crease bumps (red, green =
 //                   slope, blue = how open the spot is)
-//   hair-curls.webp, hair-strands.webp
-//                   tiles the hair layers are cut from (red = how far the
-//                   hair reaches out there, green and blue = its slope)
+//   hair-curls.webp the tile that the hair layers are cut from (red = how far
+//                   the hair reaches out there, green and blue = its slope)
 //   eye-<name>.webp the front of an eyeball: pupil, iris fibres, white, veins
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,18 +94,6 @@ function curls(size = 512, cells = 15) {
     return Math.max(best, 0.12) + 0.13 * tileNoise(u * 170, v * 170, 170, 8);
   });
 }
-// Straight hair combed along v: long strands of different lengths.
-function strands(size = 512) {
-  return reliefTile('strands', size, 1.5, (u, v) => {
-    const bend = (tileNoise(u * 5, v * 3, 15, 2) - 0.5) * 0.03;
-    const x = u + bend;
-    const lock = tileNoise(wrapped(x * 26, 26), v * 2, 26, 5);
-    const hair = tileNoise(wrapped(x * 120, 120), v * 3, 120, 6);
-    const fine = tileNoise(wrapped(x * 250, 250), v * 5, 250, 7);
-    return 0.45 * lock + 0.38 * hair + 0.17 * fine;
-  });
-}
-
 // One turn of a three-strand braid (u around it, v along it).
 function braid(size = 256) {
   return reliefTile('braid', size, 3.2, (u, v) => {
@@ -159,9 +146,7 @@ function eye(name, { ring, inner, outer, fleck }, size = 512) {
 console.log(writePictures([
   pores(),
   curls(),
-  strands(),
   braid(),
   eye('brown', { ring: [0.012, 0.007, 0.005], inner: [0.05, 0.021, 0.009], outer: [0.022, 0.0095, 0.005], fleck: [0.075, 0.033, 0.013] }),
   eye('hazel', { ring: [0.02, 0.018, 0.012], inner: [0.12, 0.058, 0.018], outer: [0.055, 0.048, 0.022], fleck: [0.15, 0.1, 0.035] }),
-  eye('blue', { ring: [0.02, 0.035, 0.06], inner: [0.22, 0.24, 0.2], outer: [0.1, 0.2, 0.31], fleck: [0.34, 0.42, 0.45] }),
 ]));

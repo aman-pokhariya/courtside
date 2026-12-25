@@ -13,6 +13,16 @@ export const rimDistance = (p, hoop) => Math.hypot(p.x - hoop.rim[0], p.z - hoop
 export const nearestHoop = (p) => (rimDistance(p, HOOPS[0]) <= rimDistance(p, HOOPS[1]) ? HOOPS[0] : HOOPS[1]);
 export const rimPoint = (hoop) => ({ x: hoop.rim[0], y: hoop.rim[1], z: hoop.rim[2] });
 
+// When you turn the view yourself: the closest hoop, but around the middle of the
+// court the one you look at. yaw: of the camera
+const AROUND_THE_MIDDLE = 9; // metres that the other hoop may be further away
+export function hoopInView(p, yaw) {
+  const near = nearestHoop(p);
+  const far = HOOPS[near === HOOPS[0] ? 1 : 0];
+  const isAhead = ({ rim }) => Math.sin(yaw) * (p.x - rim[0]) + Math.cos(yaw) * (p.z - rim[2]) > 0;
+  return isAhead(far) && !isAhead(near) && rimDistance(p, far) - rimDistance(p, near) < AROUND_THE_MIDDLE ? far : near;
+}
+
 // The wood is a touch higher than what surrounds it.
 export function floorHeight(x, z) {
   if (Math.abs(x) <= COURT_PLAY_AREA.halfW && Math.abs(z) <= COURT_PLAY_AREA.halfL) return 0;

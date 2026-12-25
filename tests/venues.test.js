@@ -1,4 +1,4 @@
-// Venues: the registry of the ten places to play, and the shared court lines
+// Venues: the registry of the eight places to play, and the shared court lines
 // every venue paints. The lines MUST match the scoring rules, or a shot that
 // looks like a three on the floor would count as a two.
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { COURT_PLAY_AREA } from '../src/game/court/courtConfig.js';
+import { COURT_PLAY_AREA, LINES } from '../src/game/court/courtConfig.js';
 import { COURT_PX, THREE_ARC_RADIUS_PX } from '../src/game/modes/scoring.js';
 import { COURT_CANVAS, drawCourtLines } from '../src/game/venues/shared/courtLines.js';
 import { DEFAULT_VENUE_ID, getVenue, VENUES } from '../src/game/venues/registry.js';
@@ -16,10 +16,19 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const venuesDir = path.resolve(here, '../src/game/venues');
 const HEX = /^#[0-9a-f]{6}$/i;
 
+test('the lines that the NBA rules use are where they are painted', () => {
+  const { W, H, pad, keyW, keyH, sizeM: [wide, long] } = COURT_CANVAS;
+  const [perX, perZ] = [wide / W, long / H];
+  assert.ok(Math.abs(LINES.side - (W / 2 - pad) * perX) < 0.02);
+  assert.ok(Math.abs(LINES.base - (H / 2 - pad) * perZ) < 0.04);
+  assert.ok(Math.abs(LINES.paint - (keyW / 2) * perX) < 0.01);
+  assert.ok(Math.abs(LINES.freeThrow - (H / 2 - pad - keyH) * perZ) < 0.02);
+});
+
 // ---- Registry ----
 
-test('there are ten venues with unique, URL-safe ids', () => {
-  assert.equal(VENUES.length, 10);
+test('there are eight venues with unique, URL-safe ids', () => {
+  assert.equal(VENUES.length, 8);
   const ids = VENUES.map((venue) => venue.id);
   assert.equal(new Set(ids).size, ids.length, `duplicate ids: ${ids}`);
   for (const id of ids) assert.match(id, /^[a-z][a-z0-9-]*$/, id);

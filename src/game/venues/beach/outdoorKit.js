@@ -1,4 +1,4 @@
-// Small toolkit shared by the outdoor venues built here (beach + canyon):
+// Small toolkit of the beach venue:
 //   - usePbrSet: loads a diffuse / normal / roughness texture set (Poly Haven).
 //   - procedural textures (water normals, palm bark, fronds...).
 import { useMemo } from 'react';
@@ -98,7 +98,7 @@ export function makeNoise2D(seed = 1, period = 256) {
   const smooth = (t) => t * t * (3 - 2 * t);
   // Power-of-two periods (all of ours) wrap with a bit mask, which gives the
   // same cell as the double modulo below but is much faster. This function is
-  // called millions of times while the canyon and beach paint their textures.
+  // called millions of times while the beach paints its textures.
   if ((period & (period - 1)) === 0) {
     const mask = period - 1;
     return (x, y) => {
@@ -131,7 +131,7 @@ export function makeNoise2D(seed = 1, period = 256) {
   };
 }
 
-export function fbm(noise, x, y, octaves = 4) {
+function fbm(noise, x, y, octaves = 4) {
   let sum = 0;
   let amp = 0.5;
   let freq = 1;

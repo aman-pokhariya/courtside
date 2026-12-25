@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sfx } from '../audio/sfx.js';
 import { gameEvents } from '../state/events.js';
+import { useCoarsePointer } from '../ui/TouchControls.jsx';
 
 const COUNTDOWN_FROM = 3;
 
@@ -55,24 +56,47 @@ export function useCountdown({ skip = false, paused, ready, onGo }) {
 
 // Esc / P, a hidden tab and a window without focus pause the game. (The clock
 // counts real time: a Blitz used to run on unseen while you looked at another tab.)
-export function usePause(over) {
+// While the game has the mouse, the browser keeps Esc for itself and only gives
+// the mouse back. That counts as Esc too.
+const SAME_KEY = 350; // ms: some browsers tell about both
+export function usePause(over, controls) {
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     if (over) return undefined;
     const pause = () => setPaused(true);
+    let escaped = -Infinity;
+    controls.onEscape = () => {
+      escaped = performance.now();
+      pause();
+    };
     const handlers = [
       [window, 'keydown', (event) => {
         if (event.code !== 'Escape' && event.code !== 'KeyP') return;
         event.preventDefault();
-        setPaused((p) => !p);
+        if (event.code === 'KeyP' || performance.now() - escaped > SAME_KEY) setPaused((p) => !p);
       }],
       [document, 'visibilitychange', () => { if (document.hidden) pause(); }],
       [window, 'blur', pause],
     ];
     for (const [target, type, handler] of handlers) target.addEventListener(type, handler);
-    return () => { for (const [target, type, handler] of handlers) target.removeEventListener(type, handler); };
-  }, [over]);
+    return () => {
+      controls.onEscape = null;
+      for (const [target, type, handler] of handlers) target.removeEventListener(type, handler);
+    };
+  }, [over, controls]);
   return [paused, setPaused];
+}
+
+// The game has the mouse while there is no menu. Browsers only give it after a
+// click or a key: the one on Start or Resume. (Without one, a click on the
+// picture does it, see play/Controls.js.) Not on phones, where nobody has one.
+export function useMouse(controls, menuIsOpen) {
+  const coarse = useCoarsePointer();
+  useEffect(() => {
+    if (menuIsOpen || coarse) controls.freeMouse();
+    else controls.catchMouse();
+  }, [controls, menuIsOpen, coarse]);
+  useEffect(() => () => controls.freeMouse(), [controls]);
 }
 
 // A clock that counts real seconds while `running`. A longer gap between two

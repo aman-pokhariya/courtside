@@ -74,13 +74,13 @@ export function retainHuman(id) {
 export function loadHuman(id) {
   if (!humans.has(id)) {
     const human = (async () => {
-      const [base, moves, shape, head, body, hair, pores, curls, strands, braid] = await Promise.all([
+      const [base, moves, shape, head, body, hair, pores, curls, braid] = await Promise.all([
         pack('base'), pack('moves'), pack(id),
         fetchTexture(`${id}-head`, { colour: true }), fetchTexture(`${id}-body`, { colour: true }), fetchTexture(`${id}-hair`),
-        shared('pores', { repeat: true }), shared('hair-curls', { repeat: true }), shared('hair-strands', { repeat: true }), shared('hair-braid', { repeat: true }),
+        shared('pores', { repeat: true }), shared('hair-curls', { repeat: true }), shared('hair-braid', { repeat: true }),
       ]);
       const eye = await shared(`eye-${shape.meta.look.eyes}`, { colour: true });
-      return { id, base, moves, shape, textures: { head, body, hair, eye, pores, curls, strands, braid } };
+      return { id, base, moves, shape, textures: { head, body, hair, eye, pores, curls, braid } };
     })();
     human.catch(() => humans.delete(id));
     humans.set(id, human);

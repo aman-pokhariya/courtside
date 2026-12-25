@@ -1,4 +1,4 @@
-// The ten places you can play. Each venue is its own lazily loaded module
+// The eight places you can play. Each venue is its own lazily loaded module
 // (venues/<id>/...), so a venue's textures and models only download when
 // you pick it.
 //
@@ -73,16 +73,6 @@ export const VENUES = [
     load: () => import('./gym/GymVenue.jsx'),
   },
   {
-    id: 'bridge',
-    name: 'Under the Bridge',
-    kind: 'Urban cage court',
-    tagline: 'Graffiti and chain-link under the highway.',
-    time: 'Overcast',
-    accent: '#ff4d6d',
-    colors: ['#15171c', '#4a4f5a', '#ff4d6d'],
-    load: () => import('./bridge/BridgeVenue.jsx'),
-  },
-  {
     id: 'neon',
     name: 'Neon Rain',
     kind: 'Night street court',
@@ -91,16 +81,6 @@ export const VENUES = [
     accent: '#22d3ee',
     colors: ['#05060d', '#3b0a5a', '#22d3ee'],
     load: () => import('./neon/NeonVenue.jsx'),
-  },
-  {
-    id: 'canyon',
-    name: 'Red Rock Canyon',
-    kind: 'Desert court',
-    tagline: 'A court on a mesa between red cliffs.',
-    time: 'Afternoon',
-    accent: '#e2703a',
-    colors: ['#3d1f12', '#c2562b', '#f4c27a'],
-    load: () => import('./canyon/CanyonVenue.jsx'),
   },
   {
     id: 'snow',

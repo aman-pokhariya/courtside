@@ -42,8 +42,6 @@ All of them are from Poly Haven and free to use (CC0). The names are the ones on
 | `shared/ball_*` | painted by `paint-ball.mjs` |
 | `arena/wood_*` | a light wooden floor |
 | `beach/sand_*`, `beach/planks_*`, `beach/sky` | sand, old planks, a sunset |
-| `bridge/concrete_*`, `bridge/sky` | Concrete Wall 008, Urban Courtyard 02 |
-| `canyon/ground_*`, `canyon/rock_*`, `canyon/sky` | desert ground, red rock, an afternoon sky |
 | `gully/concrete_*`, `plaster_*`, `shutter_*`, `gully/sky` | Cracked Concrete, Painted Plaster Wall, Rusted Shutter, Sunset Jhbcentral |
 | `gym/block_*`, `gym/wood_*`, `gym/sky` | Concrete Block Wall, Old Wooden Floor 01, School Hall |
 | `neon/brick_*`, `neon/shutter_*`, `neon/sky` | Brick 4, Painted Metal Shutter, Kloppenheim 07 Pure Sky |

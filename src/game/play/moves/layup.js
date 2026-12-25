@@ -10,12 +10,16 @@
 // The body comes from a recording of a real player (court/moveRig.js). The way
 // of the ball in the hands and the way of the player to the rim are below.
 //
+// All of this is written for the right hand. With the ball in the left one the
+// whole move is mirrored: recording, hands and way.
+//
 // The meter runs along with the move. Letting go of the button in the green
 // decides that it goes in, but the ball always leaves the hand at the highest
 // point of the jump.
 import { Vector3 } from 'three';
 import { PLAY_BALL_RADIUS as R } from '../../court/dribbleMotion.js';
 import { pushOut } from '../../court/obstacles.js';
+import { mirrorPose } from '../../court/shotMotion.js';
 import { getDunkRange, gradeRelease, resolveShot } from '../../modes/scoring.js';
 import { gameEvents } from '../../state/events.js';
 import { live } from '../../state/live.js';
@@ -147,16 +151,17 @@ export function chooseFinish(player, hoop, { blocked = false, noDunks = false } 
 }
 
 // Where the player and the ball are at the highest point, and how they get there.
-function planRoute(kind, spec, player, hoop) {
+// hand: -1 = lays it in with the right one, 1 = with the left one
+function planRoute(kind, spec, player, hoop, hand) {
   const { position, velocity, heightScale: scale } = player;
   const rim = rimPoint(hoop);
   const way = flat(position, rim);
   const dir = way.length > 0.35 ? way : { x: 0, z: -hoop.dirZ, length: way.length };
   const left = { x: dir.z, z: -dir.x };
   const heading = Math.atan2(dir.x, dir.z);
-  // To the side the player is steering, else to the left (most start with the right foot).
+  // To the side the player is steering, else away from the hand with the ball.
   const steer = player.wish.x * left.x + player.wish.z * left.z;
-  const side = steer < -0.25 ? -1 : 1;
+  const side = Math.abs(steer) > 0.25 ? Math.sign(steer) : -hand;
 
   let yaw = heading;
   let after = heading;
@@ -175,11 +180,12 @@ function planRoute(kind, spec, player, hoop) {
     const forward = clamp(way.length - 2.1, 0.4, 1.5);
     ball = { x: position.x + dir.x * (forward + 0.36), z: position.z + dir.z * (forward + 0.36) };
   } else {
-    if (kind === 'finger') after = heading + 0.5;
+    if (kind === 'finger') after = heading - 0.5 * hand;
     ball = { x: rim.x - dir.x * 0.5, z: rim.z - dir.z * 0.5 };
   }
 
-  const [, bx, , bz] = spec.ball.find(([t]) => Math.abs(t - spec.release) < 1e-6);
+  const [, across, , bz] = spec.ball.find(([t]) => Math.abs(t - spec.release) < 1e-6);
+  const bx = -across * hand;
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
   const top = { x: ball.x - (bx * cos + bz * sin) * scale, z: ball.z - (-bx * sin + bz * cos) * scale };
   const rise = spec.release - spec.takeoff;
@@ -223,11 +229,14 @@ function planRoute(kind, spec, player, hoop) {
   };
 }
 
-const hand = [];
+const sampled = [];
 const turn = [];
+const DOWN = new Vector3(0, -1, 0);
+const FORWARD = new Vector3(0, 0, 1);
 
-function holdBall(pose, spec, keys, t) {
-  const [x, y, z, nx, ny, nz, fx, fy, fz, right, left] = sampleKeys(keys, t, hand);
+// other: 1..0, the ball comes out of the other hand, which lies on top of it at first
+function holdBall(pose, spec, keys, t, other) {
+  const [x, y, z, nx, ny, nz, fx, fy, fz, right, left] = sampleKeys(keys, t, sampled);
   pose.ball.set(x, y, z);
   pose.rightNormal.set(nx, ny, nz).normalize();
   pose.rightFingers.set(fx, fy, fz);
@@ -238,6 +247,10 @@ function holdBall(pose, spec, keys, t) {
     pose.leftNormal.set(-0.85, 0.12, 0.5).normalize();
     pose.leftFingers.set(0, 0.9, 0.4);
   }
+  if (other > 0) {
+    pose.leftNormal.lerp(DOWN, other).normalize();
+    pose.leftFingers.lerp(FORWARD, other);
+  }
   pose.rightPalm.copy(pose.ball).addScaledVector(pose.rightNormal, -R);
   pose.leftPalm.copy(pose.ball).addScaledVector(pose.leftNormal, -R);
   pose.rightGrip = clamp(right, 0, 1);
@@ -247,11 +260,18 @@ function holdBall(pose, spec, keys, t) {
 export function startLayup(player, court, kind, zone, hoop) {
   const spec = LAYUPS[kind];
   const { position, pose, heightScale: scale } = player;
-  const route = planRoute(kind, spec, player, hoop);
+  // With the hand that has the ball. Under the rim it's the one on the far side
+  // of it, and a power layup takes both.
+  let hand = player.hand;
+  if (kind === 'reverse') hand = (hoop.rim[0] - position.x) * hoop.dirZ > 0 ? -1 : 1;
+  if (spec.bothHands) hand = -1;
+  const mirror = hand > 0;
+  const isOther = hand !== player.hand;
+  const route = planRoute(kind, spec, player, hoop, hand);
   const from = toLocal(new Vector3(), court.ball.position, player);
-  const swing = kind === 'euro' ? route.side : 1;
+  const swing = kind === 'euro' ? -route.side * hand : 1;
   const keys = [
-    [0, from.x, from.y, from.z, 0, -1, 0.05, 0, 0, 1, 1, 0],
+    [0, -from.x * hand, from.y, from.z, 0, -1, 0.05, 0, 0, 1, isOther ? 0 : 1, isOther ? 1 : 0],
     ...spec.ball.map((key) => (swing < 0 && key[0] < 0.6 ? [key[0], -key[1], ...key.slice(2)] : key)),
   ];
   const height = clamp(hoop.rim[1] - (kind === 'floater' ? 0.3 : 0.22) - 2.3 * scale, 0.34, kind === 'floater' ? 0.46 : 0.62);
@@ -286,8 +306,10 @@ export function startLayup(player, court, kind, zone, hoop) {
     player.lean = route.lean(t);
     const air = clamp((t - spec.takeoff) / (spec.land - spec.takeoff), 0, 1);
     player.lift = pose.lift = 4 * height * air * (1 - air);
-    player.play(spec.clip, sampleLine(spec.clock, t), smooth(t / 0.13));
-    holdBall(pose, spec, keys, t);
+    player.play(spec.clip, sampleLine(spec.clock, t), smooth(t / 0.13), mirror);
+    holdBall(pose, spec, keys, t, isOther ? 1 - smooth(t / 0.15) : 0);
+    if (mirror) mirrorPose(pose);
+    pose.leads = hand;
 
     if (!thrown && t < spec.release) toWorld(court.ball.position, pose.ball, player);
     else if (!thrown) {

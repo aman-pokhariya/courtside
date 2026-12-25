@@ -6,14 +6,15 @@
 //                     the outcome is decided right away (swish, rim-out, short...).
 //   3. The throw      the ball leaves the hand and flies along an arc that SHOWS
 //                     that outcome (Ball.js). The result counts when it gets there.
-import { sampleDribble } from '../../court/dribbleMotion.js';
 import { createShotPose, sampleShotGather, sampleShotRelease, SHOT_GATHER_SECONDS, SHOT_POSE_END, SHOT_RELEASE_SECONDS } from '../../court/shotMotion.js';
 import { getMeterSpeed, gradeRelease, resolveShot } from '../../modes/scoring.js';
 import { gameEvents } from '../../state/events.js';
 import { toWorld } from '../space.js';
 
 const METER_START = 0.04;
+const FREE_THROW_JUMP = 0.2; // of a real jump: at the line they only go up on their toes
 const releasePose = createShotPose();
+const jumpShare = ({ charge }) => (charge.zone?.zone === 'free' ? FREE_THROW_JUMP : 1);
 
 export const isPreparing = (player) => player.action === 'charging' || player.action === 'queued';
 
@@ -22,8 +23,7 @@ export function startJumpShot(player, court, zone, hoop, ready = false) {
   player.charge = { value: METER_START, direction: 1, window: court.rules.greenWindow(player, zone.zone), zone, hoop, ease: 1 };
   player.action = 'charging';
   player.gather.elapsed = ready ? SHOT_GATHER_SECONDS : 0;
-  player.gather.waiting = !ready && player.bounce > 0.16 && player.bounce < 0.88;
-  if (player.dribble.ball.lengthSq() === 0) sampleDribble(player.dribble, 0, 0, -1);
+  player.gather.waiting = !ready && (player.cross.active || (player.bounce > 0.16 && player.bounce < 0.88));
   player.gather.from.copy(player.dribble.ball);
   if (ready) sampleShotGather(player.pose, SHOT_GATHER_SECONDS, player.gather.from);
   player.celebration.active = false;
@@ -38,7 +38,7 @@ export function cancelShot(player) {
 
 // From the chest back down to the dribble.
 export function lowerBall(player) {
-  if (player.dribble.ball.lengthSq() === 0) sampleDribble(player.dribble, 0, 0, -1);
+  player.takeIn(player.hand);
   player.gather.from.copy(player.dribble.ball);
   player.gather.elapsed = SHOT_GATHER_SECONDS;
   player.action = 'lowering';
@@ -51,6 +51,7 @@ export function releaseShot(player, court, power = player.charge.value) {
   const { window, zone, hoop } = player.charge;
   const grade = gradeRelease(power, window);
   const shot = { ...zone, ...resolveShot(grade, power, window), grade, power, hoopId: hoop.id, player };
+  if (zone.zone === 'free' && !shot.made) shot.outcome = 'rim-out'; // never an air ball
   player.action = 'queued';
   gameEvents.emit('shot:release', { power, grade, mine: player === court.me, position: { x: player.position.x, y: 2.2 * player.heightScale, z: player.position.z } });
   court.takeShot(shot);
@@ -59,6 +60,7 @@ export function releaseShot(player, court, power = player.charge.value) {
 
 function throwBall(player, court, late) {
   sampleShotRelease(releasePose, SHOT_RELEASE_SECONDS);
+  releasePose.lift *= jumpShare(player);
   const { lift } = player;
   player.lift = releasePose.lift;
   toWorld(court.ball.position, releasePose.ball, player);
@@ -71,6 +73,7 @@ export function updateJumpShot(player, dt, court) {
   if (player.poseTime >= 0) {
     player.poseTime += dt;
     sampleShotRelease(pose, player.poseTime);
+    pose.lift *= jumpShare(player);
     if (player.action === 'shooting' && player.poseTime >= SHOT_RELEASE_SECONDS) {
       player.action = 'free';
       throwBall(player, court, player.poseTime - SHOT_RELEASE_SECONDS);

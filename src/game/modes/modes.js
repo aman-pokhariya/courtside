@@ -70,7 +70,7 @@ export const MODES = [
     name: 'Three-Point Contest',
     tagline: '5 racks. 25 balls. 60 seconds.',
     description: 'The classic All-Star contest. Each make is 1 point and the last ball of every rack is a money ball worth 2. Move to the next rack automatically.',
-    rules: ['1 point per make', 'Money ball (last of each rack) = 2', 'Perfect score: 30 (35 with Larry Bird)'],
+    rules: ['1 point per make', 'Money ball (last of each rack) = 2', 'Perfect score: 30'],
     timeLimit: 60,
     autoReturn: true,
     lowerIsBetter: false,
@@ -116,9 +116,9 @@ export const MODES = [
   {
     id: 'three-on-three',
     name: '3 on 3',
-    tagline: 'You and two teammates. First to 21.',
-    description: 'The official 3x3 rules. You play whoever has the ball, the computer plays your teammates.',
-    rules: ['1 point inside the arc, 2 outside', '12 seconds to shoot', 'E or PASS: to the teammate with the thin ring', 'Defence, Q or SWAP: play another teammate'],
+    tagline: 'You and two teammates. NBA or street rules.',
+    description: 'You always play whoever has the ball.',
+    rules: ['E or PASS: to the teammate with the ring', 'Defence, Q or SWAP: play a teammate'], // more: RULESETS
     timeLimit: null,
     versus: true,
     teams: true,
@@ -129,6 +129,33 @@ export const MODES = [
 
 export function getMode(modeId) {
   return MODES.find((mode) => mode.id === modeId) ?? MODES[0];
+}
+
+// 3 on 3 has two sets of rules: match/nba.js and match/threes.js.
+// seconds: on the clock (NBA: of every quarter), goal: points that win at once.
+export const RULESETS = [
+  {
+    id: 'nba',
+    name: 'NBA rules',
+    rules: ['Four quarters, 24 seconds to shoot', 'Fouls, free throws and out of bounds', 'Only 3 seconds in the paint'],
+    lengths: [{ id: 'short', name: '4 × 1 min', seconds: 60, overtime: 30 }, { id: 'official', name: '4 × 2 min', seconds: 120, overtime: 60 }],
+  },
+  {
+    id: 'street',
+    name: 'Street rules',
+    rules: ['1 point inside the arc, 2 outside', '12 seconds to shoot', 'No fouls and no lines'],
+    lengths: [{ id: 'short', name: 'To 11 · 5 min', goal: 11, seconds: 300 }, { id: 'official', name: 'To 21 · 10 min', goal: 21, seconds: 600 }],
+  },
+];
+
+export function getRuleset(id) {
+  return RULESETS.find((rules) => rules.id === id) ?? RULESETS[0];
+}
+
+// How long a game takes: 'short' or 'official'.
+export function getLength(rulesId, id) {
+  const { lengths } = getRuleset(rulesId);
+  return lengths.find((length) => length.id === id) ?? lengths[1];
 }
 
 export function createModeState(modeId) {
@@ -190,11 +217,7 @@ export function getActiveSpot(state) {
 // Points this shot is worth in this mode (0 if missed).
 export function getShotPoints(state, shot, character) {
   if (!shot.made) return 0;
-  if (state.modeId === 'three-point') {
-    const money = state.ball === BALLS_PER_RACK - 1;
-    if (!money) return 1;
-    return character?.signature?.id === 'money-ball' ? 3 : 2;
-  }
+  if (state.modeId === 'three-point') return state.ball === BALLS_PER_RACK - 1 ? 2 : 1; // the last one is the money ball
   if (state.modeId === 'around-world') return 1;
   let points = getBasePoints(shot.zone, shot.three);
   if (character?.signature?.id === 'logo-range' && (shot.zone === 'deep' || shot.zone === 'heave')) points += 1;
@@ -251,13 +274,22 @@ export function getFinalScore(state) {
   return state.modeId === 'around-world' ? Math.round(state.elapsed * 10) / 10 : state.score;
 }
 
+// 65 -> '1:05'
+export const minutes = (whole) => `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+
 export function formatClock(seconds) {
   if (seconds === null || seconds === undefined) return '--';
   const s = Math.max(0, seconds);
   // Round DOWN under ten seconds so 9.97 shows "9.9", never "10.0".
   if (s < 10) return (Math.floor(s * 10) / 10).toFixed(1);
-  const whole = Math.ceil(s);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+  return minutes(Math.ceil(s));
+}
+
+// For the clock above the hoops of the arena: the time, or without one your points.
+export function getModeClock(state) {
+  if (state.modeId === 'around-world') return { main: minutes(Math.floor(state.elapsed)), label: 'TIME' };
+  if (state.timeLeft !== null) return { main: String(Math.ceil(state.timeLeft)), label: 'TIME' };
+  return { main: String(state.score), label: 'POINTS' };
 }
 
 // Text for the arena jumbotron.

@@ -1,9 +1,11 @@
-// What 1 on 1 (duel.js) and 3 on 3 (threes.js) have in common: half a court,
-// points, who has the ball, the computer players and the walk back to the start.
+// What 1 on 1 (duel.js) and 3 on 3 (threes.js, nba.js) have in common: half a
+// court, points, who has the ball, the computer players and the walk back to the
+// start.
 //   - 1 point inside the arc, 2 points outside
 //   - whoever wins the ball back (rebound, steal) has to take it behind the
 //     arc before they may shoot
-// No fouls and no free throws. Plain JavaScript, so whole games run in the tests.
+// No fouls and no free throws (those are in nba.js). Plain JavaScript, so whole
+// games run in the tests.
 import { HOOPS } from '../court/courtConfig.js';
 import { getGreenWindow, isThreePointer, LUCK } from '../modes/scoring.js';
 import { DEFAULT_RULES } from '../play/Court.js';
@@ -12,13 +14,14 @@ import { flatDistance, rimPoint } from '../play/space.js';
 import { Attacker } from './attacker.js';
 import { getDifficulty, goTo, stop } from './brain.js';
 import { Defender } from './defender.js';
+import { Handles } from './handles.js';
 
 export const TOP = { x: 0, z: -8.9 };  // behind the arc, straight in front of the rim
 const HALF_COURT = { minX: -11.6, maxX: 11.6, minZ: -21.4, maxZ: 1.5 };
 const WALK_BACK = 3.6;     // seconds until everybody is simply put in their place
 const CHECK = 0.65;        // ... and before the ball is in play
 const DRIBBLING = 0.88;    // running with the ball is a bit slower than without
-const NOTHING = { points: 0, makes: 0, attempts: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0 };
+const NOTHING = { points: 0, makes: 0, attempts: 0, freeMakes: 0, freeThrows: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, fouls: 0 };
 
 export class HalfCourtGame {
   // players: you first, then everybody else (player.team 0 = yours, 1 = theirs).
@@ -29,6 +32,7 @@ export class HalfCourtGame {
     [this.hoop] = HOOPS;
     this.rim = rimPoint(this.hoop);
     this.brains = new Map(players.map((player) => [player, { attack: new Attacker(player, this), defend: new Defender(player, this) }]));
+    this.yours = null;       // Handles of the player you play, see autoHand in play/Court.js
     this.time = 0;           // seconds in this phase
     this.state = {
       phase: 'reset',        // 'reset' everybody to their places, 'check', 'live', 'scored' or 'whistle', 'over'
@@ -93,6 +97,16 @@ export class HalfCourtGame {
     return isThreePointer(x, z, this.rim.z);
   }
 
+  // May somebody with the ball stand there? (Only the NBA rules have lines.)
+  isInside() {
+    return true;
+  }
+
+  // May strong players simply run through small ones? (A foul in the NBA.)
+  get canPush() {
+    return true;
+  }
+
   // ---- for court.rules ---------------------------------------------------------------
   rules() {
     return {
@@ -110,6 +124,7 @@ export class HalfCourtGame {
       allowShot: () => (this.state.mustClear ? 'Take the ball behind the three-point line first.' : null),
       onBallTaken: (player) => this.taken(player),
       onKnocked: (how, by) => this.knocked(how, by),
+      onHandChange: (player) => this.crossed(player),
       onShotResolved: (shot) => this.decide(shot),
       onStep: (dt) => this.step(dt),
     };
@@ -128,13 +143,19 @@ export class HalfCourtGame {
     if (player.team !== ball) this.set({ ball: player.team, mustClear: !this.isBehindArc(player.position) });
   }
 
-  // how: 'steal', 'intercept' (a pass) or 'block'
+  // how: 'strip' (they have the ball), 'steal' (it's loose), 'intercept' (a pass) or 'block'
   knocked(how, by) {
     const what = how === 'block' ? 'block' : 'steal';
     this.set({ stats: this.counted(by, { [`${what}s`]: 1 }) });
     const ours = by.team === 0;
-    const sub = ours && how !== 'intercept' ? 'Go get the ball' : `by ${by.character.shortName}`;
-    this.call({ kind: ours ? what : `their-${what}`, title: { steal: 'STEAL!', intercept: 'PASS STOLEN!', block: 'BLOCKED!' }[how], sub });
+    const isLoose = how === 'steal' || how === 'block';
+    const sub = ours && isLoose ? 'Go get the ball' : `by ${by.character.shortName}`;
+    this.call({ kind: ours ? what : `their-${what}`, title: { strip: 'PICKED CLEAN!', steal: 'KNOCKED LOOSE!', intercept: 'PASS STOLEN!', block: 'BLOCKED!' }[how], sub });
+  }
+
+  // Somebody changes hands: that can fool a computer player who guards them.
+  crossed(player) {
+    for (const other of this.opponentsOf(player)) if (!this.isYours(other)) this.brains.get(other).defend.seesCross(player);
   }
 
   // Returns the points, for the effects.
@@ -158,6 +179,11 @@ export class HalfCourtGame {
     return three ? 2 : 1;
   }
 
+  // The same for the computer players, who count a basket from inside as 1.
+  valueOf({ three }) {
+    return this.worth({ three }) / this.worth({ three: false });
+  }
+
   isWon(team, scores) {
     return scores[team] >= this.goal;
   }
@@ -169,8 +195,10 @@ export class HalfCourtGame {
     this.places = this.placesFor(team);
     this.brains.forEach((brain) => Object.values(brain).forEach((part) => part.reset()));
     this.set({ phase: 'reset', ball: team, mustClear: false });
-    if (atOnce) this.putInPlace();
-    else if (this.court.ball.holder !== this.starter) this.court.ball.passTo(this.starter, 0.1);
+    if (atOnce) {
+      this.putInPlace();
+      this.set({ phase: 'check' });
+    } else if (this.court.ball.holder !== this.starter) this.court.ball.passTo(this.starter, 0.1);
   }
 
   putInPlace() {
@@ -179,18 +207,19 @@ export class HalfCourtGame {
       player.place(x, z, player === this.starter ? this.rim : TOP);
     }
     this.court.ball.setState('held', this.starter);
-    this.set({ phase: 'check' });
   }
 
+  // Everybody walks to their place. True once they are there.
   walkToPlaces() {
     let there = this.court.ball.holder === this.starter;
     for (const [player, { x, z }] of this.places) {
       player.guarding = null;
       player.lookAt = player === this.starter ? this.rim : this.starter.position;
-      if (player.action === 'free' && !goTo(player, x, z, { gear: 'sprint', near: 0.3 })) there = false;
+      if (player.action !== 'free' || !goTo(player, x, z, { gear: 'sprint', near: 0.3 })) there = false;
     }
-    if (there) this.set({ phase: 'check' });
-    else if (this.time > WALK_BACK) this.putInPlace();
+    if (!there && this.time <= WALK_BACK) return false;
+    if (!there) this.putInPlace();
+    return true;
   }
 
   // ---- every step ---------------------------------------------------------------------
@@ -199,7 +228,10 @@ export class HalfCourtGame {
     if (court.locked && !state.over) return players.forEach(stop);
     this.time += dt;
     if (state.phase === 'live') return this.play(dt);
-    if (state.phase === 'reset') return this.walkToPlaces();
+    if (state.phase === 'reset') {
+      if (this.walkToPlaces()) this.set({ phase: 'check' });
+      return undefined;
+    }
     players.forEach(stop);
     if (state.phase === 'check') {
       players.forEach((player) => { player.guarding = player.team === state.ball ? null : this.starter.position; });
@@ -218,12 +250,29 @@ export class HalfCourtGame {
         const close = holder && holder.team !== player.team && flatDistance(holder.position, player.position) < 6;
         player.guarding = close ? holder.position : null;
         player.pace = holder === player ? DRIBBLING : 1;
+        if (this.court.autoHand && holder === player) this.lookAfter(player, dt);
       } else if (holder === player) {
         player.guarding = null;
         player.pace = DRIBBLING * (0.5 + 0.5 * getDifficulty(this.levelOf(player)).pace);
         this.brains.get(player).attack.update(dt);
       } else this.withoutBall(dt, player, holder);
     }
+  }
+
+  // Your player changes hands by itself (settings).
+  lookAfter(player, dt) {
+    if (this.yours?.player !== player) this.yours = new Handles(player, this);
+    this.yours.react(dt);
+  }
+
+  // How rarely computer players grab at the ball (1 = as often as they like).
+  get caution() {
+    return 1;
+  }
+
+  // Has this player no time left to look for something better?
+  hurries() {
+    return false;
   }
 
   // How much time an attacker still wants to take: 1 a lot, 0 none.
@@ -258,7 +307,13 @@ export class HalfCourtGame {
   }
 
   pointsOf(zone) {
-    return this.worth(zone) === 2 ? '2 PTS' : '1 PT';
+    const points = this.worth(zone);
+    return points === 1 ? '1 PT' : `${points} PTS`;
+  }
+
+  // For the clock above the hoops of the arena (state/live.js).
+  clock() {
+    return { main: this.state.scores.join('-'), label: 'SCORE' };
   }
 
   // One entry for each team, yours first.

@@ -231,8 +231,8 @@ function bake(id) {
     scatter(look.hair.density ?? 1.1, (i) => {
       if (random() > hairArea[i] * 1.05) return;
       const a = random() * 6.283;
-      const flow = look.hair.straight ? [0, -1, 0.2] : [Math.cos(a), Math.sin(a), Math.sin(a * 1.7)];
-      drawHair(strokes, i, flow, look.hair.straight ? 5 + random() * 5 : 0.7 + random() * 0.9, { width: 0.62, bend: (random() - 0.5) * 1.6, strength: 0.65 + random() * 0.3 });
+      const flow = [Math.cos(a), Math.sin(a), Math.sin(a * 1.7)];
+      drawHair(strokes, i, flow, 0.7 + random() * 0.9, { width: 0.62, bend: (random() - 0.5) * 1.6, strength: 0.65 + random() * 0.3 });
     });
   }
   const beard = look.facialHair;
@@ -242,7 +242,7 @@ function bake(id) {
       const [x, y] = [at(i, 0), at(i, 1)];
       const side = Math.sign(x) * smoothstep(3, 22, Math.abs(x));
       const down = [side * (y > -66 ? 0.95 : 0.25) + (random() - 0.5) * 0.7, -1 + (random() - 0.5) * 0.4, 0.25];
-      drawHair(beardStrokes, i, down, beard.length * (0.6 + random() * 0.7), { width: beard.width ?? 0.6, bend: (random() - 0.5) * 1.1, strength: 0.55 + random() * 0.4 });
+      drawHair(beardStrokes, i, down, beard.length * (0.6 + random() * 0.7), { width: 0.6, bend: (random() - 0.5) * 1.1, strength: 0.55 + random() * 0.4 });
     });
   }
   // eyebrows: every hair starts on the brow line and follows its flow

@@ -123,7 +123,7 @@ export function* humanSteps({ mesh, profile, assets, hiddenThigh = 0, hems = nul
   add('head', headGeometry, createSkinMaterial({ ...skin, name: `${assets.id}-face`, map: textures.head, poreTiles: [14, 27], relief: 0.4 }));
   yield;
   add('body', geometryOf('body', false), createSkinMaterial({ ...skin, name: `${assets.id}-skin`, map: textures.body, poreTiles: [36, 36] }));
-  const lashes = add('lashes', geometryOf('lashes', true), createLashMaterial(assets.id === 'bird' ? '#4a3420' : '#0b0806'), { shadow: false });
+  const lashes = add('lashes', geometryOf('lashes', true), createLashMaterial('#0b0806'), { shadow: false });
   lashes.renderOrder = 2;
 
   yield;
@@ -149,8 +149,17 @@ export function* humanSteps({ mesh, profile, assets, hiddenThigh = 0, hems = nul
   };
   let untilBlink = 1.5;
   let blink = 1; // 0 = just started .. 1 = done
+  let headShown = true;
   return {
     parts,
+    // Off while you look through these eyes. The skin of the head and the
+    // headband are still there for the shadow, they only leave no trace in the picture.
+    showHead(on) {
+      if (on === headShown) return;
+      headShown = on;
+      for (const part of [parts.lashes, parts.hair, parts.beard, ...eyes.balls]) if (part) part.visible = on;
+      for (const { material } of [parts.head, ...headwear.meshes]) material.colorWrite = material.depthWrite = on;
+    },
     fit,
     add, // (name, geometry, material): one more piece on the same skeleton
     top: new THREE.Vector3(0, shape.meta.top, shape.meta.eyes.left.centre[2]).applyMatrix4(fit.place.get('Head')).y,

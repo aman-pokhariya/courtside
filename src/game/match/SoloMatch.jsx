@@ -5,19 +5,19 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { sfx } from '../audio/sfx.js';
 import { HOOPS, PLAYER_START } from '../court/courtConfig.js';
 import ScreenFx from '../effects/ScreenFx.jsx';
-import { applyShot, createModeState, getActiveSpot, getFinalScore, getModeScoreboard, isClutch, startMode, THREE_POINT_RACKS, tickMode, WORLD_SPOTS } from '../modes/modes.js';
+import { applyShot, createModeState, getActiveSpot, getFinalScore, getModeClock, getModeScoreboard, isClutch, startMode, THREE_POINT_RACKS, tickMode, WORLD_SPOTS } from '../modes/modes.js';
 import { getGreenWindow, ZONE_LABELS } from '../modes/scoring.js';
 import { DEFAULT_RULES } from '../play/Court.js';
 import { LAYUPS } from '../play/moves/layup.js';
-import { hoopById, nearestHoop, rimPoint } from '../play/space.js';
+import { hoopById, hoopInView, nearestHoop, rimPoint } from '../play/space.js';
 import { gameEvents } from '../state/events.js';
-import { live } from '../state/live.js';
+import { live, RESTING_CLOCK } from '../state/live.js';
 import { store, useGameStore } from '../state/store.js';
 import GameHud from '../ui/GameHud.jsx';
 import PauseMenu from '../ui/PauseMenu.jsx';
 import ResultsScreen from '../ui/ResultsScreen.jsx';
 import ScorePanel from '../ui/ScorePanel.jsx';
-import { useClock, useCountdown, useGameSound, useMessages, usePause } from './hooks.js';
+import { useClock, useCountdown, useGameSound, useMessages, useMouse, usePause } from './hooks.js';
 
 const RESULTS_DELAY = 1600;      // ms: the last shot can land first
 const BUZZER_BEATER_WAIT = 3500; // ms: end the game even if the last ball never lands
@@ -51,7 +51,8 @@ export default function SoloMatch({ mode, stage, ready }) {
   const [message, say] = useMessages();
   const [ballState, setBallState] = useState('held');
   const [results, setResults] = useState(null);
-  const [paused, setPaused] = usePause(Boolean(results));
+  const [paused, setPaused] = usePause(Boolean(results), controls);
+  useMouse(controls, paused || Boolean(results));
   const inAir = useRef(0);        // shots that haven't been decided yet
   const container = useRef(null);
   useGameSound();
@@ -136,7 +137,10 @@ export default function SoloMatch({ mode, stage, ready }) {
     court.rules = {
       ...DEFAULT_RULES,
       movementLocked: mode.id === 'three-point',
-      hoopFor: (player) => (court.rules.spot ? HOOPS[0] : nearestHoop(player.position)),
+      hoopFor: ({ position }) => {
+        if (court.rules.spot) return HOOPS[0];
+        return view.isFree ? hoopInView(position, view.yaw) : nearestHoop(position);
+      },
       greenWindow: (player, zone, ease) => getGreenWindow(player.character, zone, { ease, clutch: isClutch(latest.current), onFire: latest.current.onFire }),
       ballGoesTo: (made) => (mode.autoReturn || made ? me : null),
       onShotTaken: () => { inAir.current += 1; },
@@ -152,16 +156,17 @@ export default function SoloMatch({ mode, stage, ready }) {
       court.rules = { ...DEFAULT_RULES };
       controls.enabled = false;
       live.ball.onFire = false;
+      live.clock = RESTING_CLOCK;
       stage.say = null;
       stage.spot.set(null);
     };
-  }, [stage, court, controls, me, mode, goTo, say]);
+  }, [stage, court, view, controls, me, mode, goTo, say]);
   const opened = useRef(false);
   useEffect(() => {
     if (!freePlay || !ready || opened.current) return;
     opened.current = true;
     start();
-    say(`${character.name} is on the court. Hold Space to shoot!`);
+    say(`${character.name} is on the court. Hold and let go to shoot!`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
@@ -169,7 +174,10 @@ export default function SoloMatch({ mode, stage, ready }) {
     court.rules.spot = spot;
     stage.spot.set(spot && { ...spot, color: mode.accent });
   }, [stage, court, spot, mode]);
-  useEffect(() => { stage.board.set(getModeScoreboard(state, character)); }, [stage, state, character]);
+  useEffect(() => {
+    stage.board.set(getModeScoreboard(state, character));
+    live.clock = getModeClock(state);
+  }, [stage, state, character]);
 
   const locked = !ready || countdown !== null || Boolean(results) || state.over || Boolean(state.buzzerPending) || state.timeLeft === 0;
   useLayoutEffect(() => {
@@ -221,6 +229,7 @@ export default function SoloMatch({ mode, stage, ready }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.over]);
 
+  const onFinish = freePlay ? () => update({ ...latest.current, over: true }) : null;
   const menu = {
     mode,
     character,
@@ -241,11 +250,12 @@ export default function SoloMatch({ mode, stage, ready }) {
         meter={court.meter}
         feedback={message}
         controls={controls}
+        mouse={stage.mouse}
         showControls={settings.showControls}
         onPause={() => setPaused(true)}
-        onFinish={freePlay ? () => update({ ...latest.current, over: true }) : null}
+        onFinish={onFinish}
       />}
-      {paused && !results && <PauseMenu {...menu} onResume={() => setPaused(false)} />}
+      {paused && !results && <PauseMenu {...menu} onResume={() => setPaused(false)} onFinish={onFinish && (() => { setPaused(false); onFinish(); })} />}
       {results && <ResultsScreen {...menu} modeState={state} results={results} />}
     </div>
   );

@@ -1,25 +1,29 @@
 // A game against other legends. The rules and the computer players are in plain
-// JavaScript classes (horse.js, duel.js, threes.js); this puts them on the court
-// and on the screen.
+// JavaScript classes (horse.js, duel.js, threes.js, nba.js); this puts them on
+// the court and on the screen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { HOOPS } from '../court/courtConfig.js';
 import ScreenFx from '../effects/ScreenFx.jsx';
 import { DEFAULT_RULES } from '../play/Court.js';
 import { hoopById, rimPoint } from '../play/space.js';
 import { gameEvents } from '../state/events.js';
+import { live, RESTING_CLOCK } from '../state/live.js';
 import { store, useGameStore } from '../state/store.js';
 import EdgeMarks from '../ui/EdgeMarks.jsx';
 import GameHud, { DuelHelp } from '../ui/GameHud.jsx';
 import PauseMenu from '../ui/PauseMenu.jsx';
+import { isCoarsePointer } from '../ui/TouchControls.jsx';
 import VersusPanel from '../ui/VersusPanel.jsx';
 import VersusResults from '../ui/VersusResults.jsx';
 import { getCast } from './cast.js';
 import { DuelGame } from './duel.js';
-import { useCountdown, useGameSound, useMessages, usePause } from './hooks.js';
+import { useCountdown, useGameSound, useMessages, useMouse, usePause } from './hooks.js';
 import { HorseGame } from './horse.js';
+import { NbaGame } from './nba.js';
 import { ThreesGame } from './threes.js';
 
-const GAMES = { horse: HorseGame, 'one-on-one': DuelGame, 'three-on-three': ThreesGame };
+const GAMES = { horse: HorseGame, 'one-on-one': DuelGame };
+const BY_RULES = { nba: NbaGame, street: ThreesGame }; // 3 on 3
 const RESULTS_DELAY = 2200; // ms
 
 // Why your shot didn't go in, or '' if it's plain to see.
@@ -27,6 +31,15 @@ function whyMissed({ blocked, pressure, grade }) {
   if (blocked) return '';
   if (pressure > 0.42) return 'Tough shot: the defender was too close';
   return { early: 'Released too early', late: 'Released too late' }[grade] ?? 'Unlucky bounce';
+}
+
+// The first few times that somebody grabs at your ball: what can you do about it?
+let grabHints = 3;
+function grabHint(court) {
+  if (grabHints <= 0 || court.autoHand) return '';
+  grabHints -= 1;
+  const how = court.sight ? 'Right click' : isCoarsePointer() ? 'HAND' : 'X';
+  return `They grab at the ball! ${how}: change hands`;
 }
 
 export default function VersusMatch({ mode, stage, ready }) {
@@ -38,16 +51,18 @@ export default function VersusMatch({ mode, stage, ready }) {
   const [state, setState] = useState(null);
   const [message, say] = useMessages();
   const [showResults, setShowResults] = useState(false);
-  const [paused, setPaused] = usePause(showResults);
+  const [paused, setPaused] = usePause(showResults, controls);
+  useMouse(controls, paused || showResults);
   useGameSound();
   const countdown = useCountdown({ paused, ready, onGo: () => gameEvents.emit('game:start', { modeId: mode.id, characterId: character.id }) });
 
   // ---- the game takes over the court ------------------------------------------
   useLayoutEffect(() => {
-    const { difficulty, length, demo } = store.get();
+    const { difficulty, length, rules: rulesId, demo } = store.get();
     const players = stage.gather(getCast(mode, store.get()));
     view.wide = mode.teams ? 1.42 : 1.18;
-    const newGame = new GAMES[mode.id]({
+    const Game = mode.teams ? BY_RULES[rulesId] : GAMES[mode.id];
+    const newGame = new Game({
       court,
       players,
       difficulty,
@@ -69,6 +84,10 @@ export default function VersusMatch({ mode, stage, ready }) {
     court.rules = {
       ...rules,
       say,
+      onReach: (thief, holder) => {
+        const hint = holder === court.me && !demo && grabHint(court);
+        if (hint) say(hint);
+      },
       onShotResolved: (shot) => {
         const points = rules.onShotResolved(shot);
         const yours = shot.player.team === me.team;
@@ -104,19 +123,21 @@ export default function VersusMatch({ mode, stage, ready }) {
       controls.enabled = false;
       stage.say = null;
       stage.spot.set(null);
+      live.clock = RESTING_CLOCK;
     };
   }, [stage, court, controls, view, me, mode, say]);
 
-  // The ring on the floor and the jumbotron.
+  // The ring on the floor, the jumbotron and the clock above the hoops.
   useLayoutEffect(() => {
     if (!game) return;
     const { spot } = court.rules;
     stage.spot.set(spot && { ...spot, color: mode.accent });
     stage.board.set(game.board());
+    live.clock = game.clock();
   }, [stage, court, game, state, mode]);
 
-  // The last seconds of your shot clock.
-  const secondsToShoot = state?.shotClock !== undefined && game?.isYourTurn && !state.over ? state.shotClock : null;
+  // The last seconds of your shot clock (or of the quarter, when that ends sooner).
+  const secondsToShoot = state?.shotClock !== undefined && game?.isYourTurn && !state.over ? state.shotClock ?? state.clock : null;
   useEffect(() => {
     if (secondsToShoot && secondsToShoot <= 3) gameEvents.emit('game:tick', { secondsLeft: secondsToShoot });
   }, [secondsToShoot]);
@@ -172,8 +193,9 @@ export default function VersusMatch({ mode, stage, ready }) {
         pointsOf={(zone) => game.pointsOf(zone)}
         feedback={message}
         controls={controls}
+        mouse={stage.mouse}
         showControls={settings.showControls}
-        help={isLive ? <DuelHelp defending={defending} teams={mode.teams} /> : undefined}
+        help={isLive ? <DuelHelp defending={defending} teams={mode.teams} mouse={stage.mouse} /> : undefined}
         touch={{ defending, recall: !isLive, teams: mode.teams }}
         onPause={() => setPaused(true)}
       />}

@@ -1,9 +1,9 @@
-// Games against other legends: H-O-R-S-E, 1 on 1 and 3 on 3, with a keyboard
-// and with the buttons of a phone.
+// Games against other legends: H-O-R-S-E, 1 on 1 and 3 on 3 (street and NBA
+// rules), with keys, with the mouse and with the buttons of a phone.
 // Goes through the menus like a player would, picks an opponent and a
 // difficulty, plays the first turns, jumps close to the end of the game
 // (window.__game only exists on the dev server) and checks the results.
-//   node scripts/e2e/versus.mjs [horse] [one-on-one] [three-on-three] [phone] [phone-teams]     (dev server on BASE, default http://127.0.0.1:5190)
+//   node scripts/e2e/versus.mjs [horse] [one-on-one] [mouse] [three-on-three] [nba] [phone] [phone-teams]     (dev server on BASE, default http://127.0.0.1:5190)
 //   VENUE=gully node scripts/e2e/versus.mjs
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -54,6 +54,7 @@ async function shoot(page) {
 }
 
 const action = (page) => page.evaluate(() => window.__game.court.me.action);
+const hand = (page) => page.evaluate(() => window.__game.court.me.hand);
 // The ball goes to the computer, everybody is in place.
 const theirBall = async (page) => {
   await page.evaluate(() => window.__game.toPlaces(1, true));
@@ -167,8 +168,96 @@ async function oneOnOne(page) {
   log('play again starts from zero', state.scores.join() === '0,0' && state.holder === 0);
 }
 
+// The game catches the mouse after the click on Start. (In a test, the page still
+// knows where the cursor "is", so moving it by 60 pixels turns the view.)
+async function mouse(page) {
+  await open(page, 'one-on-one');
+  await page.getByTestId('difficulty-easy').click();
+  await page.waitForTimeout(3000);
+  await page.getByTestId('start-mode').click();
+  await page.getByTestId('pause').waitFor({ timeout: 30000 });
+  await until(page, (s) => !s.locked && s.phase === 'live');
+  const look = () => page.evaluate(() => {
+    const { view, court } = window.__stage;
+    const { dataset, style } = document.querySelector('[data-testid="aim-dot"]');
+    return { yaw: view.yaw, pitch: view.pitch, held: view.held, kind: view.kind, head: court.me.motion.view.on, dot: style.opacity === '1', threat: dataset.threat ?? '', state: dataset.state ?? '' };
+  });
+  const start = await look();
+  log('the game has the mouse after the click on Start, with a dot in the middle', start.held && start.dot && start.kind === 'shoulder', JSON.stringify(start));
+  await page.mouse.move(640, 360);
+  await page.mouse.move(760, 400, { steps: 8 });
+  await page.waitForTimeout(100);
+  const turned = await look();
+  log('moving the mouse turns the view', start.yaw - turned.yaw > 0.1 && turned.pitch > start.pitch + 0.03, `${start.yaw.toFixed(2)} -> ${turned.yaw.toFixed(2)}`);
+
+  const before = await hand(page);
+  await page.mouse.click(760, 400, { button: 'right' });
+  log('the right button changes hands', (await hand(page)) === -before && (await action(page)) === 'free');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('KeyX');
+  log('X does the same', (await hand(page)) === before);
+  await page.waitForTimeout(600);
+  await page.mouse.down();
+  await page.waitForTimeout(120);
+  const charging = await action(page);
+  await page.mouse.up();
+  log('the left button holds and lets go a shot', charging === 'charging' && (await action(page)) !== 'charging');
+  await until(page, (s) => s.stats[0].attempts === 1, 5000);
+
+  // A grab with a wind-up: a red mark on the side of the ball.
+  await page.evaluate(() => { const game = window.__game; game.court.finishShot(false); game.toPlaces(0, true); });
+  await until(page, (s) => s.phase === 'live');
+  const threat = await page.evaluate(async () => {
+    const { court } = window.__game;
+    const { me, players: [, rival] } = court;
+    rival.place(me.position.x, me.position.z - 1.1, me.position);
+    rival.action = 'free';
+    court.reach(rival, 1.5);
+    const seen = [];
+    for (let i = 0; i < 12; i += 1) { await new Promise(requestAnimationFrame); seen.push(document.querySelector('[data-testid="aim-dot"]').dataset.threat); }
+    court.changeHand();
+    for (let i = 0; i < 12; i += 1) await new Promise(requestAnimationFrame);
+    return [seen.at(-1), document.querySelector('[data-testid="aim-dot"]').dataset.threat, me.hand];
+  });
+  log('a red mark shows where they grab, and is gone after changing hands', threat[0] === 'right' && threat[1] === '' && threat[2] === 1, JSON.stringify(threat));
+
+  // Defence: the dot on the ball, then a click.
+  await theirBall(page);
+  const grabbed = await page.evaluate(async () => {
+    const { court } = window.__game;
+    const { view } = window.__stage;
+    const { me, players: [, rival], ball } = court;
+    const step = () => new Promise(requestAnimationFrame);
+    const aimAtBall = () => { const { focus } = view; const [x, y, z] = [ball.position.x - focus.x, ball.position.y - focus.y, ball.position.z - focus.z]; view.yaw = Math.atan2(-x, -z); view.pitch = Math.atan2(-y, Math.hypot(x, z)); view.rest = 0; };
+    window.__game.brains.get(rival).attack.update = () => { rival.wish.x = rival.wish.z = 0; };
+    me.place(rival.position.x + 0.2, rival.position.z - 1.15, rival.position);
+    for (let i = 0; i < 60 && !court.isOnBall; i += 1) { aimAtBall(); await step(); }
+    const green = court.isOnBall;
+    await step();
+    return { green, state: document.querySelector('[data-testid="aim-dot"]').dataset.state };
+  });
+  await page.mouse.down();
+  await page.mouse.up();
+  const stolen = await until(page, (s) => s.holder === 0, 1500);
+  log('the dot is green on the ball, and a click takes it', grabbed.green && grabbed.state === 'ball' && stolen.holder === 0 && stolen.stats[0].steals === 1, JSON.stringify(grabbed));
+
+  await page.keyboard.press('KeyV');
+  await page.waitForTimeout(700);
+  const eyes = await look();
+  log('V: first person, without your own head in the picture', eyes.kind === 'eyes' && eyes.head && eyes.dot);
+  await page.screenshot({ path: path.join(shots, 'vs-15-first-person.png') });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const paused = await look();
+  log('Esc gives the mouse back and pauses', !paused.held && await page.getByRole('button', { name: /resume/i }).isVisible());
+  await page.getByRole('button', { name: /resume/i }).click();
+  await page.waitForTimeout(700);
+  log('Resume catches it again', (await look()).held);
+}
+
 async function threeOnThree(page) {
   await open(page, 'three-on-three');
+  await page.getByTestId('rules-street').click();
   // The ids of the legends in both boxes.
   const teams = async () => [await page.getByTestId('mates').innerText(), await page.getByTestId('rivals').innerText()]
     .map((text) => ROSTER.filter(({ shortName }) => text.includes(shortName)).sort((a, b) => text.indexOf(a.shortName) - text.indexOf(b.shortName)).map(({ id }) => id));
@@ -236,13 +325,88 @@ async function threeOnThree(page) {
   log('play again starts from zero', state.scores.join() === '0,0' && state.holder === 0 && !state.overtime);
 }
 
+// 3 on 3 by the rules of the NBA: fouls, free throws, quarters.
+async function nba(page) {
+  await open(page, 'three-on-three');
+  await page.getByTestId('rules-nba').click();
+  await page.getByTestId('length-short').click();
+  await page.getByTestId('difficulty-easy').click();
+  const start = page.getByTestId('start-mode');
+  const box = await start.boundingBox();
+  log('the Start button is on the screen', box && box.y + box.height <= 720);
+  await page.waitForTimeout(6000);
+  await page.screenshot({ path: path.join(shots, 'vs-51-nba-menu.png') });
+  await start.click();
+  await page.getByTestId('pause').waitFor({ timeout: 60000 });
+  await until(page, (s) => !s.locked && s.phase === 'live', 25000);
+  const text = (id) => page.getByTestId(id).innerText();
+  log('quarters of 1 minute, 24 seconds to shoot', /1/.test(await text('quarter')) && /^(1:00|0:5\d)$/.test(await text('clock')) && Number(await text('shot-clock')) >= 20, `${await text('quarter')}, ${await text('clock')}, ${await text('shot-clock')}`);
+
+  // Fouled while the meter runs. The others stand still for this test.
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(150);
+  const due = await page.evaluate(() => { const game = window.__game; game.foul(game.players[3], game.court.me); return game.line?.of ?? 0; });
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(shots, 'vs-52-foul.png') });
+  log('a foul on a shot gives free throws', due >= 2 && /FREE THROW/i.test(await text('hint')), `${due}, "${await text('hint')}"`);
+  const fouls = await page.getByTestId('fouls').allInnerTexts();
+  log('the panel counts the foul of the other team', /0/.test(fouls[0]) && /1/.test(fouls[1]), fouls.join(' | '));
+  for (let i = 0; i < due; i += 1) {
+    await page.waitForFunction(() => { const { court } = window.__game; return court.atLine === court.me && court.ball.holder === court.me && court.me.action === 'free'; }, null, { timeout: 12000 });
+    if (!i) {
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: path.join(shots, 'vs-53-free-throw.png') });
+    }
+    await shoot(page);
+    await page.waitForFunction(() => !window.__game.court.ball.shot, null, { timeout: 6000 });
+  }
+  let state = await readGame(page);
+  log('you shoot them yourself, and each one counts 1 point', state.stats[0].freeThrows === due && state.scores[0] === state.stats[0].freeMakes, `${state.stats[0].freeMakes} of ${due}`);
+  state = await until(page, (s) => s.phase === 'live', 8000);
+  log('then the game goes on', state.phase === 'live');
+
+  // Over the sideline with the ball
+  await page.evaluate(() => { window.__game.toPlaces(0, true); });
+  await until(page, (s) => s.phase === 'live');
+  await page.evaluate(() => { const { me } = window.__game.court; me.place(10.9, -9, { x: 0, z: -18 }); });
+  state = await until(page, (s) => s.phase === 'whistle', 2000);
+  const out = await page.getByText('OUT OF BOUNDS').first().waitFor({ timeout: 2000 }).then(() => true, () => false);
+  await page.screenshot({ path: path.join(shots, 'vs-54-out.png') });
+  log('over the line: the other team gets the ball', state.ball === 1 && out);
+
+  // The end of a quarter, then of the game
+  await until(page, (s) => s.phase === 'live', 9000);
+  await page.evaluate(() => { const game = window.__game; game.toPlaces(0, true); });
+  await until(page, (s) => s.phase === 'live');
+  await page.evaluate(() => { window.__game.left = 0.05; });
+  state = await until(page, (s) => s.quarter === 2, 3000);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(shots, 'vs-55-quarter.png') });
+  log('the second quarter begins with their ball', state.quarter === 2 && state.ball === 1);
+  await until(page, (s) => s.phase === 'live', 9000);
+  await page.evaluate(() => { const game = window.__game; game.toPlaces(0, true); game.set({ quarter: 4, scores: [31, 28] }); });
+  await until(page, (s) => s.phase === 'live');
+  await page.evaluate(() => { window.__game.left = 0.05; });
+  await page.getByTestId('final-score').waitFor({ timeout: 10000 });
+  await page.waitForTimeout(500);
+  const table = await page.locator('[role="dialog"]').innerText();
+  log('ahead after four quarters wins, with free throws and fouls in the table', (await text('final-score')) === 'YOU WIN!' && /\bFT\b/.test(table) && /\bPF\b/.test(table));
+  await page.screenshot({ path: path.join(shots, 'vs-56-results.png') });
+}
+
 // On a phone: the buttons change with who has the ball.
 async function phone(page) {
   await page.goto(`${BASE}/?legend=curry&rival=iverson&venue=${VENUE}&difficulty=easy&autostart=one-on-one`);
   await page.getByTestId('pause').waitFor({ timeout: 40000 });
   await until(page, (s) => !s.locked && s.phase === 'live', 25000);
   const buttons = async () => (await page.locator('[data-hud="touch-right"] button').allInnerTexts()).join(' ');
-  log('with the ball: shoot, fake, step back', /SHOOT/.test(await buttons()) && /FAKE/.test(await buttons()) && /BACK/.test(await buttons()), await buttons());
+  log('with the ball: shoot, fake, step back, change hands', /SHOOT/.test(await buttons()) && /FAKE/.test(await buttons()) && /BACK/.test(await buttons()) && /HAND/.test(await buttons()), await buttons());
+  const before = await hand(page);
+  await page.getByRole('button', { name: 'Change hands' }).tap();
+  log('HAND changes hands', (await hand(page)) === -before);
+  await page.waitForTimeout(500);
+  await checkButtons(page);
   await theirBall(page);
   await page.waitForTimeout(150);
   log('without the ball: jump and steal', /JUMP/.test(await buttons()) && /STEAL/.test(await buttons()) && !/BACK/.test(await buttons()), await buttons());
@@ -254,7 +418,7 @@ async function phone(page) {
 }
 
 async function checkButtons(page) {
-  const boxes = await page.evaluate(() => [...document.querySelectorAll('[data-hud="score"], [data-hud="touch-right"] button, [data-hud="joystick"], [data-testid="pause"]')].map((el) => el.getBoundingClientRect()).map(({ left, right, top, bottom }) => ({ left, right, top, bottom })));
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('[data-hud="score"], [data-hud="touch-right"] button, [data-hud="joystick"], [data-hud="meter"], [data-testid="pause"]')].map((el) => el.getBoundingClientRect()).map(({ left, right, top, bottom }) => ({ left, right, top, bottom })));
   const apart = boxes.every((a, i) => boxes.every((b, j) => i >= j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1));
   log('no button covers another', apart && boxes.every(({ left, right }) => left >= 0 && right <= 390));
 }
@@ -287,7 +451,7 @@ async function phoneTeams(page) {
 }
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
-const GAMES = { horse, 'one-on-one': oneOnOne, 'three-on-three': threeOnThree, phone, 'phone-teams': phoneTeams };
+const GAMES = { horse, 'one-on-one': oneOnOne, mouse, 'three-on-three': threeOnThree, nba, phone, 'phone-teams': phoneTeams };
 await mkdir(shots, { recursive: true });
 await withBrowser(async (browser) => {
   for (const mode of wanted.length ? wanted : Object.keys(GAMES)) {

@@ -41,6 +41,10 @@ function createStage(character, venueId) {
   preloadLegend(character.id);
   const court = new Court();
   const view = new FollowCamera();
+  const controls = new Controls(court, view);
+  const mouse = createSignal(false);
+  controls.onMouse = mouse.set;
+  controls.onView = (id) => store.updateSettings({ view: id });
   const me = new Player(character);
   court.setPlayers([me]);
   const players = createSignal(court.players);
@@ -50,7 +54,8 @@ function createStage(character, venueId) {
     court,
     view,
     me,
-    controls: new Controls(court, view),
+    controls,
+    mouse,                                // is the mouse caught?
     players,                              // everyone who has to be drawn
     here,                                 // the ids of the others who can be seen already
     // Calls the other legends onto the court: [{ id, team, uniform }]. Returns everybody, you first.
@@ -128,7 +133,8 @@ function CourtLoop({ court, controls, view }) {
     const dt = Math.min(delta, 0.05);
     controls.update(dt);
     court.update(dt);
-    view.update(dt, camera, court.focus);
+    view.update(dt, camera, court.focus, court.focus === court.me);
+    court.sight = view.sight;
     arenaPulse.focus.copy(court.ball.position);
     arenaPulse.watched.copy(view.look);
   }, -2);
@@ -239,10 +245,11 @@ export default function GameStage() {
   const modeId = useGameStore((s) => s.modeId);
   const rivalId = useGameStore((s) => s.rivalId);
   const teams = useGameStore((s) => s.teams);
-  const { quality: level, cameraShake } = useGameStore((s) => s.settings);
+  const { quality: level, cameraShake, view: viewId, mouseSpeed, autoHand } = useGameStore((s) => s.settings);
   const inMenu = screen !== 'game';
 
   const [stage] = useState(() => createStage(getCharacter(characterId), venueId));
+  if (import.meta.env.DEV) window.__stage = stage; // for scripts/e2e
   const everyone = useSignal(stage.players);
   const here = useSignal(stage.here);
   const [loaded, setLoaded] = useState(false); // the court and you can be drawn
@@ -254,7 +261,12 @@ export default function GameStage() {
   const onFail = useCallback(() => setFailed(true), []);
 
   useEffect(() => stage.controls.listen(canvasRef.current), [stage]);
-  useLayoutEffect(() => { stage.view.shakes = cameraShake; }, [stage, cameraShake]);
+  useLayoutEffect(() => {
+    Object.assign(stage.view, { shakes: cameraShake, mouseSpeed });
+    stage.view.setView(viewId);
+    stage.court.autoHand = autoHand;
+  }, [stage, cameraShake, mouseSpeed, viewId, autoHand]);
+  useEffect(() => { if (failed) stage.controls.freeMouse(); }, [stage, failed]);
   useLayoutEffect(() => {
     stage.view.orbiting = stage.court.quiet = inMenu;
     if (inMenu) standInMenu(stage);

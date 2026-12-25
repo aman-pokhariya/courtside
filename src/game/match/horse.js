@@ -175,6 +175,11 @@ export class HorseGame {
     return '';
   }
 
+  // There is no time and there are no points.
+  clock() {
+    return { main: '--', label: '' };
+  }
+
   board() {
     const { letters } = this.state;
     const [me, rival] = this.players.map(({ character }) => character);

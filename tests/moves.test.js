@@ -126,7 +126,7 @@ test('a good release on a layup can go off the glass and still falls through the
 
 test('letting go too early or never misses, and the ball always gets decided', () => {
   for (const early of [true, false]) {
-    const game = startLayup('finger', 'bird');
+    const game = startLayup('finger', 'kyrie');
     if (early) game.court.releaseShoot();
     game.until(() => game.results.length > 0, 5);
     assert.equal(game.results.length, 1);
@@ -233,5 +233,26 @@ test('the recordings that the moves need are in the game', () => {
     assert.equal(arrays[`${clip}.hips`].length, frames);
     // Feet on the floor: the hips stay below standing height and above a deep squat.
     for (const height of arrays[`${clip}.hips`]) assert.ok(height > -0.4 && height < 0.06, `${clip}: hips at ${height}`);
+  }
+});
+
+// Browsers that round their clock report two pictures at the same moment.
+test('a step of 0 seconds changes nothing, in no move', () => {
+  const moves = {
+    layup: () => startLayup('finger', 'curry'),
+    dunk: () => { const game = newCourt({ legend: 'lebron', x: 0.5, z: -16.6 }); game.court.pressShoot(); return game; },
+    fake: () => { const game = newCourt({ x: 2, z: -11 }); game.court.fake(); return game; },
+    'step back': () => { const game = newCourt({ x: 2, z: -11 }); game.court.stepBack(); return game; },
+    crossover: () => { const game = newCourt({ x: 2, z: -11 }); game.court.changeHand(); return game; },
+  };
+  for (const [name, start] of Object.entries(moves)) {
+    const { court, me } = start();
+    for (let i = 0; i < 90; i += 1) {
+      const before = me.position.clone();
+      court.update(0);
+      assert.ok(me.position.equals(before), name);
+      court.update(STEP);
+      assert.ok([me.position.x, me.position.z, me.speed, me.yaw, court.ball.position.y].every(Number.isFinite), `${name}, step ${i}`);
+    }
   }
 });

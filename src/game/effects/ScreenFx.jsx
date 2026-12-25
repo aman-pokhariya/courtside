@@ -19,6 +19,7 @@ const TONES = {
 const CALL_TONES = {
   set: 'gold', copy: 'ice', copied: 'green', letter: 'red', 'their-letter': 'gold',
   steal: 'green', block: 'green', 'their-steal': 'red', 'their-block': 'red', 'their-point': 'red', clock: 'gold',
+  whistle: 'green', 'their-whistle': 'red',
 };
 
 const LAYUP_TITLES = { finger: 'FINGER ROLL!', reverse: 'REVERSE!', euro: 'EURO STEP!', floater: 'FLOATER!', power: 'LAID IT IN!' };
@@ -28,6 +29,7 @@ const pick = (options) => options[Math.floor(Math.random() * options.length)];
 function describeMake(shot) {
   const isLong = shot.three ?? (shot.points ?? 2) >= 3;
   if (shot.zone === 'dunk') return { title: pick(['SLAM DUNK!', 'THROWN DOWN!', 'JAM!']), tone: 'fire' };
+  if (shot.zone === 'free') return { title: shot.swish ? 'SWISH!' : 'GOOD!', tone: shot.perfect ? 'green' : 'white' };
   if (shot.style) return { title: LAYUP_TITLES[shot.style], tone: shot.perfect ? 'green' : 'white' };
   if (shot.deep) return { title: 'FROM DOWNTOWN!', tone: 'gold' };
   if (shot.perfect && shot.swish) return { title: 'PERFECT SWISH!', tone: 'green' };
@@ -37,6 +39,7 @@ function describeMake(shot) {
   return { title: pick(['BUCKET!', 'COUNT IT!', 'GOOD!']), tone: 'white' };
 }
 
+const BIG = 'clamp(3.2rem, 9vw, 8rem)'; // the size of the biggest callouts
 const STYLES = `
 @keyframes sfx-callout {
   0% { opacity: 0; transform: translate(-50%, 0) scale(.55) rotate(-4deg); }
@@ -96,9 +99,14 @@ export default function ScreenFx() {
       timers.current.add(id);
     };
 
+    // Up to three at once, each on a line of its own.
     const addCallout = (callout) => {
       const id = nextId++;
-      setCallouts((list) => [...list.slice(-2), { id, ...callout }]);
+      setCallouts((list) => {
+        const others = list.slice(-2);
+        const line = [0, 1, 2].find((free) => others.every((other) => other.line !== free));
+        return [...others, { id, line, ...callout }];
+      });
       later(() => setCallouts((list) => list.filter((item) => item.id !== id)), callout.duration ?? 1500);
     };
 
@@ -197,17 +205,17 @@ export default function ScreenFx() {
       )}
 
       {/* Callouts */}
-      {callouts.map((callout, index) => (
+      {callouts.map((callout) => (
         <div
           key={callout.id}
           style={{
-            position: 'absolute', left: '50%', top: `${30 + index * 11}%`, textAlign: 'center',
+            position: 'absolute', left: '50%', top: `calc(30% + ${callout.line} * (${BIG} + 2.4rem))`, textAlign: 'center',
             animation: `sfx-callout ${(callout.duration ?? 1500) / 1000}s cubic-bezier(.2,.8,.2,1) forwards`,
           }}
         >
           <div style={{ animation: callout.shake ? 'sfx-shake .45s ease-in-out 3' : undefined }}>
           <div className="sfx-title" style={{
-            fontSize: callout.big ? 'clamp(3.2rem, 9vw, 8rem)' : 'clamp(2.6rem, 7vw, 6rem)',
+            fontSize: callout.big ? BIG : 'clamp(2.6rem, 7vw, 6rem)',
             color: callout.color,
             textShadow: `0 0 28px ${callout.color}aa, 0 6px 0 rgba(0,0,0,.35)`,
           }}>

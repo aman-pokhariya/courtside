@@ -1,6 +1,6 @@
 // A computer player without the ball, against the one who has it: stays between
 // them and the rim, jumps at shots (and sometimes at fakes), grabs at the ball.
-import { inFront } from '../play/defence.js';
+import { inFront, isShielded } from '../play/defence.js';
 import { LAYUPS } from '../play/moves/layup.js';
 import { airTime, CROUCH } from '../play/moves/jump.js';
 import { REACH_RANGE } from '../play/moves/reach.js';
@@ -25,8 +25,9 @@ export class Defender {
     this.seen = { x: 0, z: 0 };     // how fast the opponent runs, noticed a little late
     this.jumpAt = null;             // seconds until they jump
     this.watched = null;            // the shot (or fake) they have already thought about
-    this.nextGrab = 1.5 + this.game.random() * this.level.steal;
+    this.nextGrab = 0.8 + this.game.random() * this.level.steal * this.game.caution * 0.7;
     this.fooled = 0;                // seconds that they still run the wrong way
+    this.crosses = 0;               // crossovers they have seen in this attack
     this.man = null;                // whom they guard ...
     this.room = 1;                  // ... and how many metres they leave them now
     this.wary *= 0.7;
@@ -51,12 +52,28 @@ export class Defender {
       return;
     }
     this.follow(man);
-    // Not while they run past: a miss would leave the way free.
+    // Not while they run past (a miss would leave the way free), and not at a ball
+    // behind their body.
     const isChance = court.ball.holder === man && man.action === 'free' && !game.isProtected(man) && (man.speed < 4.4 || inFront(player, man, game.rim) < 0);
-    if (isChance && this.nextGrab <= 0 && flatDistance(player.position, man.position) < REACH_RANGE - 0.35) {
-      this.nextGrab = level.steal * (0.6 + random() * 0.9);
-      court.reach(player);
+    if (isChance && this.nextGrab <= 0 && flatDistance(player.position, man.position) < REACH_RANGE - 0.35 && !isShielded(player, man, court.ball.position)) {
+      this.nextGrab = level.steal * game.caution * (0.6 + random() * 0.9);
+      court.reach(player, level.tell);
     }
+  }
+
+  // The player they guard changes hands right in front of them. Sometimes they go
+  // with the first hand, but not again and again.
+  seesCross(man) {
+    const { player, game, level, seen } = this;
+    if (this.man !== man || player.action !== 'free' || this.fooled > 0 || game.state.mustClear || flatDistance(player.position, man.position) > 2.5) return;
+    const { stats: { handles }, signature } = man.character;
+    const chance = clamp((handles - 62) / 90, 0.05, 0.45) * level.falls * (signature?.id === 'ankle-breaker' ? 1.25 : 1) * 0.55 ** this.crosses;
+    this.crosses += 1;
+    if (game.random() > chance) return;
+    const toLeft = -man.hand * 3.4; // m/s, to the side the ball came from
+    seen.x = Math.cos(man.yaw) * toLeft;
+    seen.z = -Math.sin(man.yaw) * toLeft;
+    this.fooled = level.reaction * (0.5 + handles / 100);
   }
 
   // 3 on 3, and somebody else has the ball: between their own opponent and the

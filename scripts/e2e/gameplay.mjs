@@ -74,10 +74,10 @@ try {
   await page.locator('[data-testid="pick-legend"]').click();
   await wait(900);
 
-  // Venue select: 10 venue cards; pick VENUE (a click selects, the button continues).
+  // Venue select: pick VENUE (a click selects, the button continues).
   await page.locator('[data-testid="pick-venue"]').waitFor({ timeout: 10000 });
   const venueCards = await page.locator('[data-testid^="venue-"]').count();
-  log('venue select shows 10 venues', venueCards === 10, `${venueCards} cards`);
+  log('venue select shows 8 venues', venueCards === 8, `${venueCards} cards`);
   // A click on a card selects it; a click on the card that is already
   // selected (the remembered venue) continues straight to the modes.
   await page.locator(`[data-testid="venue-${VENUE}"]`).click({ timeout: 10000 });
@@ -119,8 +119,8 @@ try {
   log('countdown and game start events', (startCounts['game:start'] || 0) >= 1, JSON.stringify(startCounts));
   await page.screenshot({ path: path.join(shots, 'gp-01-blitz-start.png') });
 
-  // Sprint at the north rim (the camera starts facing it) and dunk.
-  await page.mouse.click(640, 380);
+  // Sprint at the north rim (the camera starts facing it) and dunk. No click on the
+  // picture before: the game has the mouse already, so a click would be a shot.
   let p = await live(page);
   const startPos = p;
   await page.keyboard.down('ShiftLeft');

@@ -16,7 +16,7 @@ import { flatDistance, rimPoint } from '../src/game/play/space.js';
 const STEP = 1 / 60;
 const RIM = rimPoint(HOOPS[0]);
 const OURS = ['curry', 'shaq', 'kobe'];
-const THEIRS = ['jordan', 'lebron', 'bird'];
+const THEIRS = ['jordan', 'lebron', 'kyrie'];
 
 function newGame(options = {}, [ours, theirs] = [OURS, THEIRS]) {
   const court = new Court();
@@ -56,11 +56,11 @@ test('your team starts with the ball behind the arc, everybody has a defender in
 
 test('after a basket the closest of the other team starts under the rim, and nobody may steal it there', () => {
   const { court, players, game, live } = newGame();
-  const [me, shaq, , jordan, lebron, bird] = players;
+  const [me, shaq, , jordan, lebron, kyrie] = players;
   live();
   jordan.place(5, -12);
   lebron.place(0.8, -17.8);
-  bird.place(-6, -12);
+  kyrie.place(-6, -12);
   court.ball.setState('free');
   court.ball.position.set(RIM.x, 2, RIM.z);
   assert.equal(game.decide(shotBy(me)), 1);
@@ -253,29 +253,29 @@ test('a rebound gives 12 new seconds and counts for whoever gets it', () => {
 
 test('every opponent gets one defender, and somebody helps when one is beaten', () => {
   const { players, game } = newGame();
-  const [me, shaq, kobe, jordan, lebron, bird] = players;
+  const [me, shaq, kobe, jordan, lebron, kyrie] = players;
   const defence = new TeamDefence(game, 1);
   me.place(-6, -12);
   shaq.place(0, -9);
   kobe.place(6, -12);
   jordan.place(5, -13);
   lebron.place(-5, -13);
-  bird.place(0, -11);
+  kyrie.place(0, -11);
   defence.update(STEP, me);
-  assert.deepEqual([lebron, bird, jordan].map((defender) => defence.men.get(defender)), [me, shaq, kobe]);
+  assert.deepEqual([lebron, kyrie, jordan].map((defender) => defence.men.get(defender)), [me, shaq, kobe]);
   assert.equal(defence.helper, null);
   // Past LeBron, on the way to the rim.
   me.place(-2, -16);
   lebron.place(-5, -11);
-  bird.place(1, -14);
+  kyrie.place(1, -14);
   me.velocity.set(1.5, 0, -3);
   defence.update(STEP, me);
-  assert.equal(defence.helper, bird);
+  assert.equal(defence.helper, kyrie);
 });
 
 test('whole games end on every level, with passes, blocks and rebounds', () => {
   const total = { passes: 0, rebounds: 0, blocks: 0, assists: 0, points: 0, attempts: 0, makes: 0 };
-  const teams = [[OURS, THEIRS], [['iverson', 'durant', 'bird'], ['curry', 'shaq', 'lebron']]];
+  const teams = [[OURS, THEIRS], [['iverson', 'durant', 'kyrie'], ['curry', 'shaq', 'lebron']]];
   for (const { id: difficulty } of DIFFICULTIES) for (const lineup of teams) {
     const { court, players, game, run } = newGame({ difficulty, demo: true, length: 'short' }, lineup);
     const { onPass } = court.rules;

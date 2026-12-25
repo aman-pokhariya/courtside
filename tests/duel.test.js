@@ -73,7 +73,7 @@ test('1 point inside the arc, 2 outside, and then the other side gets the ball',
 
 test('whoever wins the ball back has to take it behind the arc before shooting', () => {
   const said = [];
-  const { court, players: [me], game, run } = newGame(['curry', 'bird']);
+  const { court, players: [me], game, run } = newGame(['curry', 'kyrie']);
   court.rules.say = (text) => said.push(text);
   game.set({ ball: 1, phase: 'live' });
   me.place(2, -15, RIM);

@@ -1,9 +1,9 @@
 // 3 on 3: who plays with whom, and what they wear.
 import { ROSTER } from '../characters/roster.js';
 
-// How many points a legend adds to their team in a game to 21. Measured: the
-// computer played 1020 games with random teams. Tall with a good shot is best.
-const ADDS = { durant: 2.5, lebron: 0.6, jordan: 0.5, bird: -0.3, kobe: -0.5, shaq: -0.5, curry: -0.9, iverson: -1.2 };
+// How many points a legend adds to their team in one game. Measured: the computer
+// played 2265 games with random teams, by both sets of rules. Tall is good.
+const ADDS = { durant: 2.5, lebron: 1.1, shaq: 1, jordan: 0.9, kobe: -0.2, curry: -1.6, kyrie: -1.6, iverson: -2.1 };
 export const strengthOf = (ids) => ids.reduce((sum, id) => sum + (ADDS[id] ?? 0), 0);
 
 const isTall = (id) => ROSTER.find((character) => character.id === id).heightM > 2.03;

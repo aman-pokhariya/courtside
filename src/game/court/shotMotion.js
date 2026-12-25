@@ -14,6 +14,8 @@ const SET = new Vector3(-0.135, 1.70, 0.24);
 const RELEASE = new Vector3(-0.17, 2.10, 0.265);
 const GUIDE_READY = new Vector3(0.27, 1.05, 0.18);
 const RIGHT_REST = new Vector3(-0.27, 1.0, 0.20);
+const DOWN = new Vector3(0, -1, 0);
+const FORWARD = new Vector3(0, 0, 1);
 const GUIDE_DROP = new Vector3(0.26, 1.19, 0.22);
 const GUIDE_RELAXED_FINGERS = new Vector3(0, -0.7, 0.6);
 
@@ -23,7 +25,21 @@ export function createShotPose() {
     rightPalm: new Vector3(), rightNormal: new Vector3(), rightFingers: new Vector3(),
     leftPalm: new Vector3(), leftNormal: new Vector3(), leftFingers: new Vector3(),
     strength: 0, rightGrip: 0, leftGrip: 0, load: 0, extension: 0, landing: 0, followThrough: 0, lift: 0,
+    leads: -1, // the hand that shoots: -1 right, 1 left (only layups)
   };
+}
+
+const swap = new Vector3();
+// The same with the other hand.
+export function mirrorPose(pose) {
+  pose.ball.x *= -1;
+  for (const part of ['Palm', 'Normal', 'Fingers']) {
+    const [right, left] = [pose[`right${part}`], pose[`left${part}`]];
+    swap.copy(right);
+    right.set(-left.x, left.y, left.z);
+    left.set(-swap.x, swap.y, swap.z);
+  }
+  [pose.rightGrip, pose.leftGrip] = [pose.leftGrip, pose.rightGrip];
 }
 
 function placeHands(pose, rightPitch) {
@@ -35,15 +51,27 @@ function placeHands(pose, rightPitch) {
   pose.leftPalm.copy(pose.ball).addScaledVector(pose.leftNormal, -PLAY_BALL_RADIUS);
 }
 
+// catchBall: where the ball is when the hands start to lift it. It comes out of
+// the right hand, or out of the left one, which brings it over to the right.
 export function sampleShotGather(pose, seconds, catchBall) {
   const t = MathUtils.clamp(seconds / SHOT_GATHER_SECONDS, 0, 1);
   pose.ball.copy(catchBall).lerp(GATHER, MathUtils.smoothstep(t, 0, 0.70));
   pose.ball.lerp(POCKET, MathUtils.smoothstep(t, 0.44, 1));
   placeHands(pose, MathUtils.lerp(Math.PI / 2, -0.85, MathUtils.smoothstep(t, 0.16, 0.88)));
-  pose.leftPalm.lerp(GUIDE_READY, 1 - MathUtils.smoothstep(t, 0.14, 0.72));
   pose.strength = MathUtils.smoothstep(t, 0, 0.44);
-  pose.rightGrip = 1;
-  pose.leftGrip = MathUtils.smoothstep(t, 0.08, 0.54);
+  if (catchBall.x > 0.05) {
+    const over = 1 - MathUtils.smoothstep(t, 0.12, 0.62); // the palm on top of the ball at first
+    pose.leftNormal.lerp(DOWN, over).normalize();
+    pose.leftFingers.lerp(FORWARD, over);
+    pose.leftPalm.copy(pose.ball).addScaledVector(pose.leftNormal, -PLAY_BALL_RADIUS);
+    pose.rightPalm.lerp(RIGHT_REST, 1 - MathUtils.smoothstep(t, 0.06, 0.5));
+    pose.leftGrip = 1;
+    pose.rightGrip = MathUtils.smoothstep(t, 0.04, 0.44);
+  } else {
+    pose.leftPalm.lerp(GUIDE_READY, 1 - MathUtils.smoothstep(t, 0.14, 0.72));
+    pose.rightGrip = 1;
+    pose.leftGrip = MathUtils.smoothstep(t, 0.08, 0.54);
+  }
   pose.load = 0.8 * MathUtils.smoothstep(t, 0.35, 1);
   pose.extension = pose.landing = pose.followThrough = pose.lift = 0;
   return pose;

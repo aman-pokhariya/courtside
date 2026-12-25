@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_CHARACTER_ID, ROSTER } from '../characters/roster.js';
 import { mixTeams } from '../match/teams.js';
-import { MODES } from '../modes/modes.js';
+import { MODES, RULESETS } from '../modes/modes.js';
+import { VIEWS } from '../play/views.js';
 import { DEFAULT_VENUE_ID, VENUES } from '../venues/registry.js';
 
 // The app-wide game state: which screen is showing, who you picked, which
@@ -14,6 +15,7 @@ const VENUE_KEY = 'courtside:venue';
 const RIVAL_KEY = 'courtside:rival';
 const DIFFICULTY_KEY = 'courtside:difficulty';
 const LENGTH_KEY = 'courtside:length';
+const RULES_KEY = 'courtside:rules';
 
 function load(key, fallback) {
   try {
@@ -62,7 +64,8 @@ function guessQuality() {
 
 const QUALITY_LEVELS = ['low', 'medium', 'high', 'ultra'];
 const DIFFICULTY_LEVELS = ['easy', 'medium', 'hard'];
-const GAME_LENGTHS = ['short', 'official']; // 3 on 3 (match/threes.js)
+const GAME_LENGTHS = ['short', 'official']; // 3 on 3
+const isRuleset = (id) => RULESETS.some((rules) => rules.id === id);
 
 const defaultSettings = {
   quality: null,        // 'low' | 'medium' | 'high' | 'ultra', null = not known yet (store.findQuality)
@@ -71,7 +74,12 @@ const defaultSettings = {
   volume: 0.8,
   cameraShake: true,
   showControls: true,
+  view: VIEWS[0].id,    // the camera
+  mouseSpeed: 1,        // 0.3 .. 2.5
+  autoHand: false,      // your player changes hands by themselves when somebody grabs at the ball
 };
+const isView = (id) => VIEWS.some((view) => view.id === id);
+const within = (value, low, high, fallback) => (Number.isFinite(Number(value)) ? Math.min(high, Math.max(low, Number(value))) : fallback);
 
 function savedCharacter() {
   try {
@@ -87,9 +95,10 @@ function savedCharacter() {
 function loadSettings() {
   const settings = load(SETTINGS_KEY, defaultSettings);
   if (!QUALITY_LEVELS.includes(settings.quality)) settings.quality = defaultSettings.quality;
-  const volume = Number(settings.volume);
-  settings.volume = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : defaultSettings.volume;
-  for (const key of ['sound', 'music', 'cameraShake', 'showControls']) {
+  if (!isView(settings.view)) settings.view = defaultSettings.view;
+  settings.volume = within(settings.volume, 0, 1, defaultSettings.volume);
+  settings.mouseSpeed = within(settings.mouseSpeed, 0.3, 2.5, defaultSettings.mouseSpeed);
+  for (const key of ['sound', 'music', 'cameraShake', 'showControls', 'autoHand']) {
     if (typeof settings[key] !== 'boolean') settings[key] = defaultSettings[key];
   }
   return settings;
@@ -138,6 +147,7 @@ function lineup(characterId, wanted) {
 
 const savedDifficulty = read(DIFFICULTY_KEY);
 const savedLength = read(LENGTH_KEY);
+const savedRules = read(RULES_KEY);
 
 let state = {
   screen: 'title',      // 'title' | 'select' | 'venue' | 'modes' | 'game'
@@ -145,6 +155,7 @@ let state = {
   ...lineup(savedCharacter(), read(RIVAL_KEY)), // characterId, rivalId, teams: { mates: [id, id], rivals: [id, id] }
   modeId: 'shootaround',
   length: GAME_LENGTHS.includes(savedLength) ? savedLength : 'official',
+  rules: isRuleset(savedRules) ? savedRules : 'nba', // of 3 on 3: 'nba' | 'street'
   difficulty: DIFFICULTY_LEVELS.includes(savedDifficulty) ? savedDifficulty : 'medium',
   demo: false,          // the computer also plays for you (for tests)
   settings: loadSettings(),
@@ -189,6 +200,11 @@ export const store = {
     if (!GAME_LENGTHS.includes(length)) return;
     write(LENGTH_KEY, length);
     store.set({ length });
+  },
+  pickRules(rules) {
+    if (!isRuleset(rules)) return;
+    write(RULES_KEY, rules);
+    store.set({ rules });
   },
   pickDifficulty(difficulty) {
     if (!DIFFICULTY_LEVELS.includes(difficulty)) return;
@@ -238,7 +254,8 @@ export function useGameStore(selector = (s) => s) {
 // Shortcut links for testing and sharing, e.g.
 //   /?legend=jordan&venue=beach&autostart=shootaround&quality=high
 //   /?legend=curry&rival=jordan&difficulty=hard&autostart=horse&demo
-//   /?legend=bird&rival=shaq&autostart=three-on-three&length=short
+//   /?legend=kyrie&rival=shaq&autostart=three-on-three&rules=street&length=short
+//   /?view=eyes&autostart=one-on-one
 // jump straight into a game. Unknown values are ignored. With `demo` the
 // computer plays for you too.
 function applyUrlShortcuts() {
@@ -250,12 +267,16 @@ function applyUrlShortcuts() {
   const autostart = params.get('autostart');
   const difficulty = params.get('difficulty');
   const length = params.get('length');
+  const rules = params.get('rules');
+  const view = params.get('view');
   state = { ...state, ...lineup(ROSTER.some((c) => c.id === legend) ? legend : state.characterId, params.get('rival') ?? state.rivalId) };
   if (DIFFICULTY_LEVELS.includes(difficulty)) state = { ...state, difficulty };
   if (GAME_LENGTHS.includes(length)) state = { ...state, length };
+  if (isRuleset(rules)) state = { ...state, rules };
   if (params.has('demo')) state = { ...state, demo: true };
   if (venue && VENUES.some((v) => v.id === venue)) state = { ...state, venueId: venue };
   if (quality && QUALITY_LEVELS.includes(quality)) state = { ...state, settings: { ...state.settings, quality } };
+  if (isView(view)) state = { ...state, settings: { ...state.settings, view } };
   if (autostart) {
     const modeId = MODES.some((mode) => mode.id === autostart) ? autostart : 'shootaround';
     state = { ...state, modeId, screen: 'game', session: state.session + 1 };

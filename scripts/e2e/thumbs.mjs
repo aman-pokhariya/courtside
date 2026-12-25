@@ -4,7 +4,7 @@
 //
 //   node scripts/e2e/thumbs.mjs                 venues that have READY.md
 //   node scripts/e2e/thumbs.mjs --all           every venue
-//   node scripts/e2e/thumbs.mjs --venues=beach,gully [--view=broadcast|follow|sky] [--legend=curry]
+//   node scripts/e2e/thumbs.mjs --venues=beach,gully [--view=broadcast|follow|eyes|close|sky] [--legend=curry]
 //
 // Rendered at 2x (1280 x 720) and scaled down, so edges stay smooth.
 // Uses the shared 2-slot browser lock. Dev server: BASE (default http://127.0.0.1:5190).
@@ -20,10 +20,9 @@ const opts = Object.fromEntries(process.argv.slice(2).map((arg) => {
 
 // One legend per venue so the select screen shows the whole roster.
 const LEGEND_FOR = {
-  arena: 'jordan', beach: 'curry', gully: 'iverson', rooftop: 'durant', park: 'bird',
-  gym: 'kobe', bridge: 'lebron', neon: 'shaq', canyon: 'jordan', snow: 'curry',
+  arena: 'jordan', beach: 'curry', gully: 'iverson', rooftop: 'durant', park: 'kyrie',
+  gym: 'kobe', neon: 'shaq', snow: 'curry',
 };
-const VIEW_PRESSES = { follow: 0, broadcast: 1, close: 2, sky: 3 };
 const view = opts.view || 'broadcast';
 const copyDir = opts.copy || path.join(ROOT, 'screenshots', 'thumbs');
 
@@ -38,7 +37,7 @@ await mkdir(copyDir, { recursive: true });
 
 for (const id of ids) {
   const legend = opts.legend || LEGEND_FOR[id] || 'curry';
-  const url = `${BASE}/?legend=${legend}&venue=${id}&autostart=shootaround&quality=${opts.quality || 'high'}`;
+  const url = `${BASE}/?legend=${legend}&venue=${id}&autostart=shootaround&view=${view}&quality=${opts.quality || 'high'}`;
   const outDir = path.join(ROOT, 'public', 'venues', id);
   const out = path.join(outDir, 'thumb.jpg');
   await mkdir(outDir, { recursive: true });
@@ -52,12 +51,7 @@ for (const id of ids) {
       await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
       // Big venues (the beach's 2k sky) still bake their lighting after the
       // network goes quiet; shooting sooner caught the plain stand-in court.
-      await sleep(8000);
-      for (let i = 0; i < (VIEW_PRESSES[view] ?? 1); i += 1) {
-        await page.keyboard.press('KeyV');
-        await sleep(350);
-      }
-      await sleep(1800);
+      await sleep(9800);
       await page.evaluate(HIDE_HUD);
       await sleep(250);
       let quality = 80;

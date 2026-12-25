@@ -355,7 +355,7 @@ async function main() {
   log('WebGL context', Boolean(gl.gl) && !gl.lost, JSON.stringify(gl));
   await shot(page, '05-game-start');
 
-  await page.mouse.click(720, 450).catch(() => {});
+  // (No click on the picture: the game has the mouse, so that would be a shot.)
   const p0 = await livePlayer(page);
   await page.keyboard.down('KeyW');
   await wait(1200);
@@ -455,7 +455,10 @@ async function main() {
   }
   made = await page.evaluate(() => window.__madeCount || 0);
   log('at least one made shot (meter timing)', made > 0, `${made} made`);
-  if (await clickButton(page, [/finish/i, /end (game|session|shootaround)/i, /^end/i], 'finish shootaround')) {
+  // While the game has the mouse nobody can click: Finish is in the pause menu.
+  await page.keyboard.press('Escape');
+  await wait(500);
+  if (await clickButton(page, [/^finish and/i], 'finish shootaround')) {
     let resultsShown = false;
     for (let i = 0; i < 25 && !resultsShown; i += 1) {
       await wait(200);
@@ -465,7 +468,7 @@ async function main() {
     log('results screen appears after finishing (score > 0 = new record path)', resultsShown);
     await shot(page, '09-results');
   } else {
-    missing('HUD: no Finish button for shootaround');
+    missing('pause menu: no Finish button for shootaround');
   }
 
   // ---------- 6. Restart loop: leaks / context loss ----------

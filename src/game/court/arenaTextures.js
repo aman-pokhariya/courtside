@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { drawHoopClock } from './hoopClock.js';
 
 const cache = new Map();
 function canvasTexture(width, height, draw, color = true) {
@@ -33,23 +34,24 @@ export function getBackboardMarkings() {
   }));
 }
 
-function digit(ctx, value, x, y, scale) {
-  const segments = { 2: [0, 1, 3, 4, 6], 4: [1, 2, 3, 5] };
-  const bars = [[8, 0, 44, 8], [52, 8, 8, 46], [0, 8, 8, 46], [8, 54, 44, 8], [0, 62, 8, 46], [52, 62, 8, 46], [8, 108, 44, 8]];
-  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
-  bars.forEach(([bx, by, w, h], index) => {
-    ctx.fillStyle = segments[value].includes(index) ? '#ff4b24' : '#2c120e';
-    ctx.fillRect(bx, by, w, h);
+// The clock above the hoops. Both hoops share this one picture; show() draws it
+// again only when something else has to be on it.
+export function getHoopClock() {
+  return cached('hoop-clock', () => {
+    const texture = canvasTexture(512, 256, () => {});
+    const ctx = texture.image.getContext('2d');
+    let shown = '';
+    const show = (clock) => {
+      const now = [clock.top, clock.main, clock.label].join('|');
+      if (now === shown) return;
+      shown = now;
+      drawHoopClock(ctx, clock);
+      text(ctx, clock.label, 256, 240, 14, '#9ba3a8');
+      ledGrid(ctx, 512, 256);
+      texture.needsUpdate = true;
+    };
+    return { texture, show };
   });
-  ctx.restore();
-}
-
-export function getShotClockTexture() {
-  return cached('shot-clock', () => canvasTexture(512, 256, (ctx) => {
-    ctx.fillStyle = '#080908'; ctx.fillRect(0, 0, 512, 256);
-    digit(ctx, 2, 112, 18, 1.8); digit(ctx, 4, 284, 18, 1.8);
-    text(ctx, 'SHOT CLOCK', 256, 240, 14, '#9ba3a8'); ledGrid(ctx, 512, 256);
-  }));
 }
 
 // The centre-hung jumbotron. "board" is plain data from the game screen:

@@ -1,15 +1,13 @@
 // Venue sweep: opens every venue straight into a Shootaround game and checks
 // it. Per venue it records console errors, failed or 404 requests (missing
 // HDR skies or textures), load time, frames per second, draw calls and GPU
-// memory, and saves screenshots from four cameras:
-//   follow     default camera behind the player
-//   broadcast  TV side view (V once)
-//   sky        high view over the court (V three times)
-//   south      player sprinted to the south baseline, camera behind him
+// memory, and saves screenshots:
+//   follow, eyes, close, broadcast, sky    the views of the V key (play/views.js)
+//   south      the player ran to the south baseline, with the camera behind
 //              (catches scenery that blocks the camera)
 //
 //   node scripts/e2e/venues.mjs [--venues=arena,beach] [--quality=medium]
-//        [--legend=curry | --offset=2] [--views=follow,broadcast,sky,south]
+//        [--legend=curry | --offset=2] [--views=follow,eyes,broadcast,sky,south]
 //        [--out=<folder>] [--fpsms=4000]
 //
 // One browser per venue, through the shared 2-slot browser lock (low memory).
@@ -25,10 +23,11 @@ const opts = Object.fromEntries(process.argv.slice(2).map((arg) => {
   return [key, value.join('=') || 'true'];
 }));
 const { ROSTER } = await import(pathToFileURL(path.join(ROOT, 'src/game/characters/roster.js')).href);
+const { VIEWS } = await import(pathToFileURL(path.join(ROOT, 'src/game/play/views.js')).href);
 const allVenues = await loadVenues();
 const venueIds = opts.venues ? opts.venues.split(',').filter(Boolean) : allVenues.map((v) => v.id);
 const quality = opts.quality || 'medium';
-const views = (opts.views || 'follow,broadcast,sky,south').split(',');
+const views = (opts.views || 'follow,eyes,broadcast,sky,south').split(',');
 const offset = Number(opts.offset || 0);
 const fpsMs = Number(opts.fpsms || 4000);
 const outDir = path.resolve(opts.out || path.join(ROOT, 'screenshots', 'venues'));
@@ -112,21 +111,19 @@ async function testVenue(id, index) {
         await page.screenshot({ path: file, timeout: 20000 });
         result.shots[name] = file;
       };
-      if (views.includes('follow')) await shot('follow');
-      await page.keyboard.press('KeyV'); // broadcast
-      await sleep(1400);
-      if (views.includes('broadcast')) await shot('broadcast');
-      await page.keyboard.press('KeyV'); // close
-      await sleep(300);
-      await page.keyboard.press('KeyV'); // sky
-      await sleep(1400);
-      if (views.includes('sky')) await shot('sky');
-      await page.keyboard.press('KeyV'); // back to follow
-      await sleep(900);
+      for (const { id: view } of VIEWS) {
+        if (views.includes(view)) {
+          await sleep(1400);
+          await shot(view);
+        }
+        await page.keyboard.press('KeyV'); // the last one goes back to the first
+        await sleep(200);
+      }
       if (views.includes('south')) {
+        await sleep(700);
         await page.keyboard.down('ShiftLeft');
         await page.keyboard.down('KeyS');
-        await sleep(3200);
+        await sleep(4500);
         await page.keyboard.up('KeyS');
         await page.keyboard.up('ShiftLeft');
         await sleep(1200);

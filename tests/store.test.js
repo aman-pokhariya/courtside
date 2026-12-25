@@ -73,12 +73,46 @@ test('autostart with an unknown mode falls back to Shootaround', async () => {
 });
 
 test('a game against others: opponent, difficulty, length and the computer playing for you, from a link', async () => {
-  const store = await freshStore('?legend=bird&rival=shaq&difficulty=hard&length=short&autostart=three-on-three&demo');
+  const store = await freshStore('?legend=kyrie&rival=shaq&difficulty=hard&length=short&autostart=three-on-three&demo');
   const { characterId, rivalId, difficulty, length, modeId, demo } = store.get();
-  assert.deepEqual([characterId, rivalId, difficulty, length, modeId, demo], ['bird', 'shaq', 'hard', 'short', 'three-on-three', true]);
-  const other = await freshStore('?legend=bird&rival=bird&difficulty=impossible&length=forever');
-  assert.notEqual(other.get().rivalId, 'bird', 'never against yourself');
+  assert.deepEqual([characterId, rivalId, difficulty, length, modeId, demo], ['kyrie', 'shaq', 'hard', 'short', 'three-on-three', true]);
+  const other = await freshStore('?legend=kyrie&rival=kyrie&difficulty=impossible&length=forever');
+  assert.notEqual(other.get().rivalId, 'kyrie', 'never against yourself');
   assert.deepEqual([other.get().difficulty, other.get().length], ['medium', 'official']);
+});
+
+test('rules and camera from a link, and only the ones that exist', async () => {
+  const store = await freshStore('?rules=street&view=eyes&autostart=three-on-three');
+  assert.deepEqual([store.get().rules, store.get().settings.view], ['street', 'eyes']);
+  const other = await freshStore('?rules=football&view=drone');
+  assert.deepEqual([other.get().rules, other.get().settings.view], ['nba', 'follow']);
+  other.pickRules('street');
+  other.pickRules('football');
+  assert.equal(other.get().rules, 'street');
+});
+
+test('settings from an older version, or edited by hand, never break the game', async () => {
+  const saved = {
+    'courtside:settings': JSON.stringify({ quality: 'insane', volume: 7, mouseSpeed: 'fast', view: 'drone', autoHand: 'yes', sound: false }),
+    'courtside:character': 'bird', // not in the game any more
+    'courtside:rival': 'bird',
+    'courtside:venue': 'canyon',
+    'courtside:rules': 'football',
+  };
+  globalThis.localStorage = { getItem: (key) => saved[key] ?? null, setItem(key, value) { saved[key] = value; } };
+  try {
+    const store = await freshStore(undefined);
+    const { settings, characterId, rivalId, venueId, rules } = store.get();
+    assert.deepEqual([settings.quality, settings.volume, settings.mouseSpeed, settings.view, settings.autoHand, settings.sound], [null, 1, 1, 'follow', false, false]);
+    assert.deepEqual([characterId, venueId, rules], [DEFAULT_CHARACTER_ID, DEFAULT_VENUE_ID, 'nba']);
+    assert.ok(ROSTER.some(({ id }) => id === rivalId) && rivalId !== characterId);
+    store.updateSettings({ mouseSpeed: 1.6, view: 'eyes', autoHand: true });
+    store.pickRules('street');
+    const again = await freshStore(undefined);
+    assert.deepEqual([again.get().settings.mouseSpeed, again.get().settings.view, again.get().settings.autoHand, again.get().rules], [1.6, 'eyes', true, 'street']);
+  } finally {
+    delete globalThis.localStorage;
+  }
 });
 
 test('the teams always fit the legend and the opponent you picked', async () => {

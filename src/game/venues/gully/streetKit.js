@@ -1,4 +1,4 @@
-// Building blocks for the street venues (Gully Court and Under the Bridge).
+// Building blocks for the street around Gully Court.
 //
 //  - Geometry helpers that build many small parts and merge them into a few
 //    big meshes (one draw call per material), with world-space UVs so every
@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { live } from '../../state/live.js';
 
-export const MAX_BLOCKS = 48;
+const MAX_BLOCKS = 48;
 
 export function seeded(seed = 1) {
   let s = seed >>> 0 || 1;
@@ -96,7 +96,7 @@ export function worldUV(geometry, tile = 2.5) {
   return geometry;
 }
 
-export function setColor(geometry, color) {
+function setColor(geometry, color) {
   const c = new THREE.Color(color);
   const count = geometry.attributes.position.count;
   const arr = new Float32Array(count * 3);
@@ -109,7 +109,7 @@ export function setColor(geometry, color) {
   return geometry;
 }
 
-export function tagBlock(geometry, block) {
+function tagBlock(geometry, block) {
   const count = geometry.attributes.position.count;
   geometry.setAttribute('aBlock', new THREE.BufferAttribute(new Float32Array(count).fill(block), 1));
   return geometry;

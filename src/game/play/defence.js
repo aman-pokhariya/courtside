@@ -46,15 +46,38 @@ export function isGuarded(player, players, rim) {
 
 const quickness = ({ stats }) => (stats.speed + stats.handles) / 2;
 
-// The chance that a grab at the ball works.
-export function stealChance(thief, holder) {
+// ---- grabbing at the ball --------------------------------------------------------
+// Is the body of the player with the ball between the thief and the ball?
+const BODY = 0.24; // metres from the middle of a body to its side
+export function isShielded(thief, holder, ball) {
+  const [bx, bz] = [ball.x - thief.position.x, ball.z - thief.position.z];
+  const [hx, hz] = [holder.position.x - thief.position.x, holder.position.z - thief.position.z];
+  const along = (hx * bx + hz * bz) / (bx * bx + bz * bz || 1);
+  return along > 0 && along < 1 && Math.hypot(hx - bx * along, hz - bz * along) < BODY;
+}
+
+// The chance that a grab at the ball works (without the dot of the mouse).
+export function stealChance(thief, holder, ball = null) {
   const skill = (quickness(thief.character) - holder.character.stats.handles) / 220;
   // From behind it's harder; somebody who sprints has the ball far in front.
   const [dx, dz] = [thief.position.x - holder.position.x, thief.position.z - holder.position.z];
   const facing = (dx * Math.sin(holder.yaw) + dz * Math.cos(holder.yaw)) / (Math.hypot(dx, dz) || 1);
-  const side = facing < -0.3 ? 0.6 : 1;
+  const way = ball && isShielded(thief, holder, ball) ? 0.3 : facing < -0.3 ? 0.6 : 1;
   const loose = holder.speed > 6 ? 1.3 : holder.action === 'free' ? 1 : 0.45; // ball in both hands
-  return clamp((0.36 + skill) * side * loose, 0.06, 0.6);
+  return clamp((0.36 + skill) * way * loose, 0.06, 0.6);
+}
+
+// The dot in the middle of the screen: how close to the ball does it point?
+// sight: { eye, way }, where you look from and the direction (length 1).
+// 'ball': on it, 'near': beside it, 'far'
+export function aimAt(sight, ball) {
+  const { eye, way } = sight;
+  const [x, y, z] = [ball.x - eye.x, ball.y - eye.y, ball.z - eye.z];
+  const along = x * way.x + y * way.y + z * way.z;
+  if (along <= 0) return 'far';
+  const beside = Math.hypot(x - way.x * along, y - way.y * along, z - way.z * along);
+  const help = 0.2 + 0.016 * along; // the ball is 12 cm; a bit of help, more from far away
+  return beside < help ? 'ball' : beside < help + 0.26 ? 'near' : 'far';
 }
 
 // ---- passes --------------------------------------------------------------------

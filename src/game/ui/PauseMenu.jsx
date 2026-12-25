@@ -3,7 +3,8 @@ import { sfx } from '../audio/sfx.js';
 import ControlsList from './ControlsList.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
 
-export default function PauseMenu({ mode, character, onResume, onRestart, onChangeLegend, onChangeVenue, onChangeMode, onQuit }) {
+// onFinish: only in games that go on until you end them
+export default function PauseMenu({ mode, character, onResume, onFinish, onRestart, onChangeLegend, onChangeVenue, onChangeMode, onQuit }) {
   const [tab, setTab] = useState('menu');
   const click = (fn) => () => { sfx.uiSelect(); fn(); };
   return (
@@ -14,6 +15,7 @@ export default function PauseMenu({ mode, character, onResume, onRestart, onChan
         {tab === 'menu' ? (
           <div className="mt-6 flex flex-col gap-2.5">
             <button type="button" autoFocus onClick={click(onResume)} className="menu-btn menu-btn-primary">Resume</button>
+            {onFinish && <button type="button" onClick={click(onFinish)} className="menu-btn">Finish and see your numbers</button>}
             <button type="button" onClick={click(onRestart)} className="menu-btn">Restart</button>
             <button type="button" onClick={click(() => setTab('settings'))} className="menu-btn">Settings</button>
             <button type="button" onClick={click(() => setTab('controls'))} className="menu-btn">Controls</button>

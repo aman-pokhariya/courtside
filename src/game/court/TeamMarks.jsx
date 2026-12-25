@@ -1,5 +1,6 @@
 // 3 on 3: a ring under the player you control, and a thin one under the teammate
 // your pass would go to (green: free, red: somebody is in the way).
+// Against others: a red ring round your ball while somebody grabs at it.
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import * as THREE from 'three';
@@ -20,8 +21,15 @@ function Ring({ meshRef, inner, outer, color }) {
 export default function TeamMarks({ court }) {
   const mine = useRef(null);
   const target = useRef(null);
-  useFrame(({ clock }) => {
-    const { me, aimed, rules, players, quiet } = court;
+  const danger = useRef(null);
+  useFrame(({ clock, camera }) => {
+    const { me, aimed, rules, players, quiet, ball, threat } = court;
+    danger.current.visible = Boolean(threat);
+    if (threat) {
+      danger.current.position.copy(ball.position);
+      danger.current.quaternion.copy(camera.quaternion);
+      danger.current.scale.setScalar(1 + Math.max(0, threat.left) * 1.3); // closes in
+    }
     const show = Boolean(rules.live && players.length > 2 && !quiet);
     mine.current.visible = show;
     target.current.visible = show && Boolean(aimed);
@@ -38,6 +46,10 @@ export default function TeamMarks({ court }) {
     <>
       <Ring meshRef={mine} inner={0.4} outer={0.49} color="#ffb703" />
       <Ring meshRef={target} inner={0.46} outer={0.5} color="#22e57a" />
+      <mesh ref={danger} renderOrder={ON_THE_FLOOR + 1} visible={false}>
+        <ringGeometry args={[0.19, 0.235, 32]} />
+        <meshBasicMaterial color="#ff3b2d" toneMapped={false} transparent opacity={0.95} depthTest={false} depthWrite={false} />
+      </mesh>
     </>
   );
 }

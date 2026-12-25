@@ -7,10 +7,11 @@
 //   'shot:charge'     { characterId }                    shot meter started
 //   'shot:release'    { power, grade, mine, position }   grade: 'perfect' | 'good' | 'early' | 'late'; mine: by your player
 //   'shot:result'     { made, points, swish, perfect, deep, zone, distance, streak, onFire, position, characterId }
-//                     zone: 'paint' | 'mid' | 'three' | 'deep' | 'dunk'
+//                     zone: 'paint' | 'mid' | 'three' | 'deep' | 'dunk' | 'free' (free throw)
 //                     callout: false = no big text, points: undefined = this mode has none
 //   'shot:leave'      {}                                 the ball left the hand
 //   'ball:dribble'    { strength }                       one bounce of the dribble
+//   'dribble:cross'   { mine }                           a crossover: the ball goes to the other hand
 //   'shoe:squeak'     {}
 //   'rim:hit'         { position, strength }             strength 0..1
 //   'backboard:hit'   { position, strength }
@@ -28,6 +29,7 @@
 //   'game:buzzer'     {}
 //   'game:over'       { modeId, score, best, newRecord } or against others { modeId, won }
 //   'match:call'      { kind, title, sub }               big text in a game against others (match/)
+//                     kind: 'steal' | 'block' | 'whistle' (a foul, out of bounds ...) | 'their-...': bad for you | 'clock' ...
 //   'ui:hover'        {}
 //   'ui:select'       {}
 //   'ui:back'         {}

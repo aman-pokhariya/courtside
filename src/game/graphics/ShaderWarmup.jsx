@@ -2,7 +2,7 @@
 //
 // Every material needs a small program for the graphics card, and making one
 // takes 30 to 100 ms. Without this file they are made one after the other
-// during the first picture, and the page freezes meanwhile (12 s in the canyon,
+// during the first picture, and the page freezes meanwhile (12 s in one venue,
 // once). Put <ShaderWarmup /> after the things it should cover:
 //   1. it stops drawing and starts all the programs at once, the browser makes
 //      them side by side (KHR_parallel_shader_compile)

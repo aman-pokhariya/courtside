@@ -49,7 +49,7 @@ function moustache(x, y, z, { thin = 0 } = {}) {
   return band * reach * smoothstep(120, 135, z);
 }
 
-// styles: stubble, light-beard, full-beard, goatee, mustache, thin-mustache
+// styles: light-beard, full-beard, goatee, thin-mustache
 export function facialHair(x, y, z, style) {
   if (!style || style === 'none') return 0;
   const angle = around(x, z);
@@ -63,7 +63,6 @@ export function facialHair(x, y, z, style) {
   const strip = 30.5 - 12 * smoothstep(-80, -108, y); // bends in toward the chin
   const side = smoothstep(6.4, 3.4, Math.abs(ax - strip) + n * 0.25) * smoothstep(-112, -104, y) * smoothstep(-60, -66, y) * smoothstep(110, 125, z);
   if (style === 'thin-mustache') return clamp01(Math.max(lip * 0.9, chin * 0.0));
-  if (style === 'mustache') return clamp01(lip);
   if (style === 'goatee') return clamp01(Math.max(lip * 0.95, chin, side * 0.85, soul * 0.8));
   // the whole beard: under the cheek line, above the neck line
   const cheek = curve(CHEEK, angle) + n * 0.8;

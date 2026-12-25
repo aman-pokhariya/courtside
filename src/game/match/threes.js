@@ -1,10 +1,12 @@
-// 3 on 3 on half a court, by the rules of the official 3x3 game:
+// 3 on 3 on half a court, by the rules of the official 3x3 game ("street" in the
+// menu; nba.js has the other ones):
 //   - first to 21, or ahead after 10 minutes. A tie goes on until somebody has
 //     made 2 more points
 //   - 12 seconds to shoot
 //   - after a basket the other team starts at once with the ball under the rim
 //     and has to take it behind the arc
 // There is a shorter game to 11 too. You always play whoever has the ball.
+import { getLength, minutes } from '../modes/modes.js';
 import { withoutDunk } from '../modes/scoring.js';
 import { passRisk } from '../play/defence.js';
 import { clamp, flatDistance } from '../play/space.js';
@@ -14,29 +16,29 @@ import { HalfCourtGame, TOP } from './halfCourt.js';
 import { Support } from './support.js';
 import { TeamDefence } from './teamDefence.js';
 
-export const LENGTHS = [
-  { id: 'short', name: 'Short', goal: 11, minutes: 5 },
-  { id: 'official', name: 'Official', goal: 21, minutes: 10 },
-];
-const SHOT_CLOCK = 12;
 const WHISTLE = 1.4;        // seconds until everybody walks back
 const WING = { x: 7.3, z: -12.4 };
 const UNDER_THE_RIM = 2.2;  // metres: nobody may steal there after a basket
 const ASSIST_SECONDS = 4;
 
 export class ThreesGame extends HalfCourtGame {
-  constructor({ length = 'official', ...options }) {
-    const { goal, minutes } = LENGTHS.find(({ id }) => id === length) ?? LENGTHS[1];
+  constructor({ length = 'official', rules = 'street', ...options }) {
+    const { goal = Infinity, seconds } = getLength(rules, length);
     super({ goal, ...options });
     this.brains.forEach((brain, player) => { brain.support = new Support(player, this); });
     this.defences = [0, 1].map((team) => new TeamDefence(this, team));
-    this.left = minutes * 60;     // seconds of the game
-    this.shotLeft = SHOT_CLOCK;
+    this.left = seconds;
+    this.shotLeft = this.shotSeconds;
     this.next = null;             // who gets the ball after a basket
     this.missed = false;          // the last shot didn't go in: whoever gets the ball has a rebound
     this.lastPass = null;         // { from, to, time }
     this.before = null;           // the score when overtime began
-    this.state = { ...this.state, clock: Math.ceil(this.left), shotClock: SHOT_CLOCK, overtime: false };
+    this.state = { ...this.state, clock: Math.ceil(this.left), shotClock: this.shotSeconds, overtime: false };
+  }
+
+  // The time a team has to shoot
+  get shotSeconds() {
+    return 12;
   }
 
   rules() {
@@ -79,9 +81,9 @@ export class ThreesGame extends HalfCourtGame {
     this.defences.forEach((defence) => defence.reset());
     this.next = this.lastPass = null;
     this.missed = this.restarted = false;
-    this.shotLeft = SHOT_CLOCK;
+    this.shotLeft = this.shotSeconds;
     super.toPlaces(team, atOnce);
-    this.set({ shotClock: SHOT_CLOCK });
+    this.set({ shotClock: Math.ceil(this.shotLeft) });
     if (team === 0 && !this.demo) this.court.control(this.starter);
   }
 
@@ -91,13 +93,13 @@ export class ThreesGame extends HalfCourtGame {
 
   // ---- what happens ----------------------------------------------------------------
   afterBasket(team) {
-    this.shotLeft = SHOT_CLOCK;
+    this.shotLeft = this.shotSeconds;
     // The closest one of the other team takes the ball, right under the rim.
     const { position } = this.court.ball;
     [this.next] = this.membersOf(1 - team).sort((a, b) => flatDistance(a.position, position) - flatDistance(b.position, position));
     this.defences.forEach((defence) => defence.reset());
     this.brains.forEach(({ support }) => support.reset());
-    return { ball: 1 - team, mustClear: true, shotClock: SHOT_CLOCK };
+    return { ball: 1 - team, mustClear: true, shotClock: this.shotSeconds };
   }
 
   decide(shot) {
@@ -115,7 +117,7 @@ export class ThreesGame extends HalfCourtGame {
     this.restarted = this.next === player;
     this.missed = false;
     this.next = null;
-    if (rebound || player.team !== this.state.ball) this.shotLeft = SHOT_CLOCK;
+    if (rebound || player.team !== this.state.ball) this.shotLeft = this.shotSeconds;
     if (this.lastPass?.to !== player) this.lastPass = null;
     super.taken(player);
     if (rebound) this.set({ stats: this.counted(player, { rebounds: 1 }) });
@@ -161,7 +163,7 @@ export class ThreesGame extends HalfCourtGame {
   tooLate() {
     const team = this.state.ball;
     this.membersOf(team).forEach((player) => this.court.cancelShoot(player));
-    this.call({ kind: 'clock', title: 'SHOT CLOCK', sub: team === 0 ? '12 seconds are over: their ball' : '12 seconds are over: your ball' });
+    this.call({ kind: 'clock', title: 'SHOT CLOCK', sub: `${this.shotSeconds} seconds are over: ${team === 0 ? 'their' : 'your'} ball` });
     this.set({ phase: 'whistle', ball: 1 - team, mustClear: false });
   }
 
@@ -222,7 +224,7 @@ export class ThreesGame extends HalfCourtGame {
     const { court } = this;
     const zone = court.isGuarded(player) ? withoutDunk(court.zoneOf(player)) : court.zoneOf(player);
     // The defender gets a bit closer while the ball is on its way.
-    return this.worth(zone) * shotChance(player.character, zone.zone, this.levelOf(player), Math.min(1, court.pressureOn(player) + 0.12), this.style.skill);
+    return this.valueOf(zone) * shotChance(player.character, zone.zone, this.levelOf(player), Math.min(1, court.pressureOn(player) + 0.12), this.style.skill);
   }
 
   // The best pass of a computer player: { to, value } or null.
@@ -289,7 +291,7 @@ export class ThreesGame extends HalfCourtGame {
     return { careful: 0.5, dribbling: 0.16, luck: 0.3, skill: 'inTeam' };
   }
 
-  get mustShoot() {
+  hurries() {
     return this.shotLeft < 1.4;
   }
 
@@ -304,6 +306,11 @@ export class ThreesGame extends HalfCourtGame {
     if (phase !== 'live') return ball === 0 ? 'Your ball' : 'Their ball';
     if (this.next) return this.next.team === 0 ? 'Your ball' : 'Their ball';
     return super.task;
+  }
+
+  clock() {
+    const { clock, shotClock, overtime } = this.state;
+    return { top: overtime ? '' : minutes(clock), main: String(shotClock), label: 'SHOT CLOCK' };
   }
 
   board() {

@@ -48,7 +48,7 @@ const lebron = getCharacter('lebron');
 const shaq = getCharacter('shaq');
 const iverson = getCharacter('iverson');
 const durant = getCharacter('durant');
-const bird = getCharacter('bird');
+const kyrie = getCharacter('kyrie');
 const NORTH = HOOPS.find((hoop) => hoop.id === 'north').rim;
 const SOUTH = HOOPS.find((hoop) => hoop.id === 'south').rim;
 
@@ -93,7 +93,7 @@ test('shot zones by distance and player', () => {
   // 1 m from the rim: dunkers dunk, shooters lay it up.
   assert.equal(getShotZone(jordan, 0, NORTH[2] + 1, NORTH).zone, 'dunk');
   assert.equal(getShotZone(curry, 0, NORTH[2] + 1, NORTH).zone, 'layup');
-  assert.equal(getShotZone(bird, 0, NORTH[2] + 1, NORTH).zone, 'layup');
+  assert.equal(getShotZone(kyrie, 0, NORTH[2] + 1, NORTH).zone, 'layup');
   // 2.8 m: Kobe is outside his dunk range -> paint. Jordan (Air Time) still dunks.
   assert.equal(getShotZone(kobe, 0, NORTH[2] + 2.8, NORTH).zone, 'paint');
   assert.equal(getShotZone(jordan, 0, NORTH[2] + 2.8, NORTH).zone, 'dunk');
@@ -111,7 +111,7 @@ test('shot zones by distance and player', () => {
 
 test('dunk range: shooters cannot dunk, Air Time has the longest take-off', () => {
   assert.equal(getDunkRange(curry), 0);
-  assert.equal(getDunkRange(bird), 0);
+  assert.equal(getDunkRange(kyrie), 0);
   for (const player of ROSTER) assert.ok(getDunkRange(player) <= getDunkRange(jordan), `${player.id} out-dunks Jordan`);
   assert.ok(getDunkRange(shaq) > getDunkRange(iverson));
   assert.ok(getDunkRange(jordan) < 6.7, 'dunk range never reaches the three-point line');
@@ -137,7 +137,7 @@ test('green windows are valid meter ranges for every player, zone and context', 
 test('better shooters get wider windows; deeper shots get narrower ones', () => {
   const width = (player, zone, context) => getGreenWindow(player, zone, context).width;
   assert.ok(width(curry, 'three') > width(lebron, 'three'));
-  assert.ok(width(bird, 'three') > width(shaq, 'three'));
+  assert.ok(width(kyrie, 'three') > width(shaq, 'three'));
   assert.ok(width(shaq, 'paint') > width(curry, 'paint'), 'Shaq owns the paint');
   for (const player of ROSTER.filter((p) => p.signature.id !== 'logo-range')) {
     assert.ok(width(player, 'three') > width(player, 'deep'), `${player.id}: deep narrower than three`);
@@ -149,15 +149,26 @@ test('signature abilities change the window', () => {
   const width = (player, zone, context) => getGreenWindow(player, zone, context).width;
   // Curry: Logo Range keeps deep threes close to a normal three.
   assert.ok(width(curry, 'deep') >= 0.9 * width(curry, 'three'));
-  assert.ok(width(curry, 'deep') > width(bird, 'deep'));
+  assert.ok(width(curry, 'deep') > width(kyrie, 'deep'));
   // Durant: Unblockable mid-range beats Jordan's even with a lower mid rating.
   assert.ok(durant.stats.mid < jordan.stats.mid);
   assert.ok(width(durant, 'mid') > width(jordan, 'mid'));
   // Kobe: Mamba Mentality doubles the window when the game is clutch.
   assert.ok(Math.abs(width(kobe, 'three', { clutch: true }) - 2 * width(kobe, 'three')) < 1e-9);
   assert.equal(width(curry, 'three', { clutch: true }), width(curry, 'three'), 'clutch only helps Kobe');
+  // Kyrie Irving: the widest green at the rim of all players, even with a lower rating.
+  for (const player of ROSTER) if (player !== kyrie) assert.ok(width(kyrie, 'layup') > width(player, 'layup'), player.id);
   // On fire helps everybody.
   for (const player of ROSTER) assert.ok(width(player, 'mid', { onFire: true }) > width(player, 'mid'));
+});
+
+test('free throws: the better the shooter in real life, the wider the green', () => {
+  const width = (player) => getGreenWindow(player, 'free').width;
+  const sorted = ROSTER.toSorted((a, b) => b.stats.ft - a.stats.ft);
+  assert.deepEqual([sorted[0].id, sorted.at(-1).id], ['curry', 'shaq']);
+  for (let i = 1; i < sorted.length; i += 1) assert.ok(width(sorted[i - 1]) >= width(sorted[i]), sorted[i].id);
+  assert.ok(width(curry) > 2 * width(shaq));
+  for (const player of ROSTER) assert.ok(width(player) >= 0.035 && player.stats.ft > 40 && player.stats.ft < 100, player.id);
 });
 
 test('release grading and outcomes', () => {

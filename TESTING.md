@@ -15,12 +15,15 @@ Runs every `tests/*.test.js` file with Node's built-in test runner. It takes abo
 | `modes.test.js` | Shootaround, 60-Second Blitz, Three-Point Contest, Around the World: clock, streaks, money balls, game over, records |
 | `horse.test.js` | H-O-R-S-E: letters, copying shots and layups, the last ten shots, whole games of computer against computer |
 | `duel.test.js` | 1 on 1: check ball, points, taking the ball behind the arc, first to 11, whole games on every level |
-| `threes.test.js` | 3 on 3: shot clock, overtime, passing, switching players, helping in defence, whole games on every level |
+| `threes.test.js` | 3 on 3 with street rules: shot clock, overtime, passing, switching players, helping in defence, whole games on every level |
+| `nba.test.js` | 3 on 3 with NBA rules: fouls, free throws, quarters, lines, 3 seconds in the paint, goaltending, whole games on every level |
 | `teams.test.js` | Teams are about equally strong and wear different colours |
 | **Moves on the court** | |
 | `court.test.js` | Shooting, misses, rebounds, dunks, running, and players who never stand inside each other |
-| `moves.test.js` | The five layups at both hoops with every legend, fakes, step-backs, and the recorded moves |
-| `defence.test.js` | Pressure on a shot, blocks, steals, rebounds, the defensive stance |
+| `moves.test.js` | The five layups at both hoops with every legend, fakes, step-backs, the recorded moves, and pictures at exactly the same moment |
+| `defence.test.js` | Pressure on a shot, blocks, steals with and without the dot, rebounds, the defensive stance |
+| `hands.test.js` | Changing hands, dodging a grab, layups with either hand |
+| `controls.test.js` | What the mouse buttons do, how the mouse turns the view, first person, which hoop a shot goes to |
 | `obstacles.test.js` | Hoop supports are solid for players and balls |
 | `footRig.test.js` | Shoes never go through the floor |
 | `courtCamera.test.js`, `dribbleMotion.test.js`, `playerAnimations.test.js`, `shotRig.test.js` | Camera limits, dribbling, the animations and the shooting pose |
@@ -35,7 +38,8 @@ Runs every `tests/*.test.js` file with Node's built-in test runner. It takes abo
 | `crowd.test.js` | Everybody sits on a seat with their feet on the floor, no sudden jumps, a dunk lifts most people off their seats |
 | **Everything else** | |
 | `store.test.js` | Screens, shortcut links, broken saves |
-| `venues.test.js`, `pictures.test.js` | Ten venues with complete data, and exactly the pictures that they need |
+| `venues.test.js`, `pictures.test.js` | Eight venues with complete data, and exactly the pictures that they need |
+| `hoopClock.test.js` | The digits of the clock above the arena's hoops |
 | `publicUrl.test.js` | Every model and picture is loaded in a way that also works online, where the game lives in a folder (`/courtside/`) |
 | `frameClock.test.js` | Nothing in the game may restart the shared clock (that once made the game run 24% too slowly) |
 | `audio.test.js` | The sound effects, and which event makes which sound |
@@ -51,7 +55,7 @@ npx vite --port 5190 --strictPort --host 127.0.0.1   # terminal 1: the game
 npm i -D playwright-core                  # once (or set PLAYWRIGHT_CORE to an existing install)
 node scripts/e2e/gameplay.mjs             # terminal 2: plays a real game (about 1 minute)
 node scripts/e2e/smoke.mjs                # terminal 2: clicks every menu, pause, restarts x3 for leaks
-node scripts/e2e/versus.mjs               # terminal 2: H-O-R-S-E, 1 on 1 and 3 on 3 against the computer
+node scripts/e2e/versus.mjs               # terminal 2: H-O-R-S-E, 1 on 1 and 3 on 3 against the computer (about 4 minutes)
 node scripts/e2e/probe-game.mjs           # optional: pings the page every second to catch freezes
 
 # The finished build. These two need no dev server:
@@ -63,10 +67,11 @@ node scripts/e2e/memory.mjs               # three games on every court: what sta
 Options: `BASE=http://127.0.0.1:5190` (which server to test), `HEADED=1` (watch it), `GPU=swiftshader` (software WebGL), `QUICK=1` (smoke: skip the restart loop), `MODE=blitz SECONDS=40` (probe).
 
 - **gameplay.mjs**: title, pick Michael Jordan, 60-Second Blitz, 3-2-1 countdown, sprint at the rim and dunk, back off and take jump shots, FPS, pause, change mode, Three-Point Contest starts at rack 1.
-- **smoke.mjs**: every menu screen, every legend card, W/A/S/D + Shift, shooting, the pause menu, stuck keys after pausing, nothing in front of the hoop at three screen sizes, Finish -> results screen, and 3 game restarts comparing memory and leftover canvases.
-- **versus.mjs**: goes through the menus, picks an opponent and a level, plays the first turns, jumps close to the end of the game and checks the results. Its parts can run alone: `horse`, `one-on-one`, `three-on-three`, `phone` and `phone-teams`.
+- **smoke.mjs**: every menu screen, every legend card, W/A/S/D + Shift, shooting, the pause menu, stuck keys after pausing, nothing in front of the hoop at three screen sizes, Finish in the pause menu -> results screen, and 3 game restarts comparing memory and leftover canvases.
+- **versus.mjs**: goes through the menus, picks an opponent and a level, plays the first turns, jumps close to the end of the game and checks the results. Its parts can run alone: `horse`, `one-on-one`, `mouse` (both buttons, the dot, first person), `three-on-three` (street rules), `nba` (fouls, free throws, quarters), `phone` and `phone-teams`.
+- During a game the mouse belongs to the page, also in a test. A click on the picture is a shot then, and buttons can only be clicked after `Escape`.
 - **memory.mjs**: plays three short games on every court and counts what the browser still holds afterwards. `node scripts/e2e/memory.mjs arena gym` checks only these two.
-- **online.mjs**: serves `dist/` from a folder, like GitHub does, clicks through the menus and opens all ten venues with nothing cached. It fails on missing files, console errors and blank screens. `BASE=https://aman-pokhariya.github.io/courtside` checks the live site, `--only=menus,beach` runs just those parts, and `--slow=10` pretends to have a 10 Mbit/s connection.
+- **online.mjs**: serves `dist/` from a folder, like GitHub does, clicks through the menus and opens all eight venues with nothing cached. It fails on missing files, console errors and blank screens. `BASE=https://aman-pokhariya.github.io/courtside` checks the live site, `--only=menus,beach` runs just those parts, and `--slow=10` pretends to have a 10 Mbit/s connection.
 - `gameplay.mjs`, `smoke.mjs` and `versus.mjs` read the game state through the app's own modules. After a hot update, Vite serves the app `store.js?t=123`, a different copy from a plain `import('/src/game/state/store.js')`; `gameplay.mjs` looks up the exact URL in `performance.getEntriesByType('resource')` so it always talks to the same copy as the game.
 
 ## 3. Test pages
@@ -79,16 +84,16 @@ With `npm run dev` running, these pages show one thing at a time:
 | `/src/game/characters/dev/harness.html?lineup=curry,jordan,kobe` | Legends side by side |
 | `/src/game/crowd/dev/crowd.html` | The people of the crowd, close up |
 
-## 4. Latest results (2026-12-25, version 2.3.0)
+## 4. Latest results (2026-12-25, version 2.4.0)
 
 - `npm run build`: passes.
-- `npm test`: **200 passed, 0 failed**.
+- `npm test`: **254 passed, 0 failed**.
 - `smoke.mjs`: **32 of 32 checks passed**, 0 console errors.
 - `gameplay.mjs`: **15 of 15 steps passed**, 0 console errors.
-- `versus.mjs`: **47 of 47 checks passed** (11 for H-O-R-S-E, 12 for 1 on 1, 14 for 3 on 3, 10 on a phone).
-- `online.mjs`: **11 of 11 checks passed** (menus and ten venues). A first visit downloads 3.6 to 5.3 MB, depending on the venue. It was 7 to 17 MB before.
-- `memory.mjs`: **10 of 10 courts** let go of everything.
-- FPS on Medium: 47 in the arena with 1 on 1, 48 with 3 on 3, 55 in the gym with 3 on 3 (1280 x 720, headless Edge, AMD Radeon integrated graphics).
+- `versus.mjs`: **70 of 70 checks passed** (11 for H-O-R-S-E, 12 for 1 on 1, 11 for the mouse, 14 for 3 on 3 with street rules, 10 with NBA rules, 12 on a phone).
+- `online.mjs`: **9 of 9 checks passed** (menus and eight venues). A first visit downloads 3.6 to 5.3 MB, depending on the venue.
+- `memory.mjs`: **8 of 8 courts** let go of everything.
+- FPS on Medium: 45 in the arena with 1 on 1, 49 in first person, 48 with 3 on 3, 54 in the gym with 3 on 3 (1280 x 720, headless Edge, AMD Radeon integrated graphics, one browser alone).
 - Only warnings: `THREE.Clock deprecated` (from React Three Fiber itself) and `X3595` (from the ambient-occlusion effect). Both are harmless.
 - Don't edit files in `src/` while the browser tests run: the dev server reloads the page and the tests fail for no real reason.
 - Don't start more than two browser tests at once: with several 3D pictures at the same time, the graphics card gets too slow and tests run out of time.
@@ -115,4 +120,10 @@ With `npm run dev` running, these pages show one thing at a time:
 | 13 | Low | Shoes sank into the floor in crouches, jumps and landings. | `src/game/court/` | `footRig.js` lifts the foot and bends the knee. Test: `footRig.test.js`. | Fixed in 2.3.0 |
 | 14 | Cosmetic | Rain and snow right in front of the camera showed as thick white bars and balls. | `NeonVenue.jsx`, `SnowVenue.jsx` | Drops and flakes fade out close to the camera. | Fixed in 2.3.0 |
 | 15 | Text | "On fire" promised bonus points in every mode, but only the Blitz gives them. | `src/game/effects/ScreenFx.jsx` | The text now says what you get in this mode. | Fixed in 2.3.0 |
+| 16 | **High** | A game against others could hang forever: somebody grabbed the ball between letting go of the shoot button and the ball leaving the hand, and the game kept waiting for that shot. Nobody could pick up the ball any more. | `src/game/play/Court.js`, `src/game/play/Ball.js` | A ball that is grabbed ends the shot. Test: `defence.test.js`. | Fixed in 2.4.0 |
+| 17 | Medium | Two pictures at exactly the same moment during a layup (browsers may round their clock) gave a speed of 0 / 0, and the picture stayed black for the rest of the game. | `src/game/play/Court.js` | A step of 0 seconds is skipped. Test: `moves.test.js`. | Fixed in 2.4.0 |
+| 18 | Medium | In Shootaround and the Blitz the first shot went to the hoop behind you, because you started closer to that one. | `src/game/court/courtConfig.js`, `src/game/play/space.js` | You start closer to the hoop you see, and around the middle of the court a shot goes to the hoop you look at. Test: `controls.test.js`. | Fixed in 2.4.0 |
+| 19 | Low | Jump pressed again in the air after a shot: the player popped up a second time after landing. | `src/game/play/Court.js` | Jumping needs both feet on the floor. Test: `defence.test.js`. | Fixed in 2.4.0 |
+| 20 | Cosmetic | The clock above the arena's hoops always said 24. | `src/game/venues/shared/Hoop.jsx` | It shows the clock or the points of the game. Test: `hoopClock.test.js`. | Fixed in 2.4.0 |
+| 21 | Cosmetic | Two big messages at once ("SLAM DUNK!" and "ON FIRE!") covered each other. | `src/game/effects/ScreenFx.jsx` | Each has a line of its own. | Fixed in 2.4.0 |
 | - | Info | During testing the machine ran low on memory (1-1.5 GB free with 4 agents + dev servers + browsers); one dev server died with "Committing semi space failed". Not a game bug. | - | - | - |

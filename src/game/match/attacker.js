@@ -5,14 +5,17 @@ import { getShotZone, withoutDunk } from '../modes/scoring.js';
 import { chooseFinish } from '../play/moves/layup.js';
 import { flatDistance, rimDistance } from '../play/space.js';
 import { getDifficulty, goTo, Release, shotChance, stop } from './brain.js';
+import { Handles } from './handles.js';
 
 const OUTSIDE = 10;       // metres from the rim: a bit behind the arc
 const DRIVE_SECONDS = 2.4;
+const FOULED = 0.6;       // how much worse they shoot when somebody runs into them
 
 export class Attacker {
   constructor(player, game) {
     Object.assign(this, { player, game });
     this.difficulty = game.levelOf(player);
+    this.handles = new Handles(player, game, getDifficulty(this.difficulty));
     this.reset();
   }
 
@@ -21,6 +24,7 @@ export class Attacker {
     this.release = null;
     this.held = 0;          // seconds with the ball
     this.faked = 0;
+    this.handles.reset();
   }
 
   get rim() {
@@ -29,8 +33,9 @@ export class Attacker {
 
   // Lets go of the button in time; the chance depends on the defender.
   shootWhenReady() {
-    const { player, difficulty, game: { court, random, style } } = this;
-    this.release = new Release(player, court, () => shotChance(player.character, player.charge.zone.zone, difficulty, court.pressureOn(player), style.skill), random);
+    const { player, difficulty, game } = this;
+    const { court, random, style } = game;
+    this.release = new Release(player, court, () => shotChance(player.character, player.charge.zone.zone, difficulty, court.pressureOn(player), style.skill) * (game.hit?.on === player ? FOULED : 1), random);
   }
 
   update(dt) {
@@ -43,9 +48,11 @@ export class Attacker {
       return;
     }
     if (player.action !== 'free') return stop(player);
+    this.handles.react(dt);
+    this.handles.protect(dt);
     player.holdsShoot = false;
     if (game.state.mustClear) return this.clear();
-    if (game.mustShoot) return this.shoot(); // the shot clock runs out
+    if (game.hurries(player)) return this.shoot(); // the shot clock runs out
     this.plan ??= this.choose();
     this.plan.time += dt;
     this[this.plan.kind](dt);
@@ -63,8 +70,36 @@ export class Attacker {
     const out = Math.max(0.35, (z - rim.z) / away);
     const across = ((x - rim.x) / away || 0.01);
     const length = Math.hypot(across, out);
-    goTo(player, rim.x + (across / length) * (OUTSIDE + 0.6), rim.z + (out / length) * (OUTSIDE + 0.6), { gear: this.closest() < 2 ? 'sprint' : 'run' });
+    const to = { x: rim.x + (across / length) * (OUTSIDE + 0.6), z: rim.z + (out / length) * (OUTSIDE + 0.6) };
+    goTo(player, to.x, to.z, { gear: this.closest() < 2 ? 'sprint' : 'run' });
+    // Not straight into somebody who waits there.
+    const far = flatDistance(player.position, to) || 1;
+    const [tx, tz] = [(to.x - x) / far, (to.z - z) / far];
+    const way = this.inTheWay(tx, tz);
+    if (way && way.ahead < far) this.goRound(tx, tz, way, way.beside > 0 ? -1 : 1);
     return undefined;
+  }
+
+  // The closest opponent on the way in a direction: how many metres ahead, and
+  // beside it (to the left). Or null.
+  inTheWay(tx, tz) {
+    const { player, game } = this;
+    let way = null;
+    for (const other of game.opponentsOf(player)) {
+      const [ox, oz] = [other.position.x - player.position.x, other.position.z - player.position.z];
+      if (game.canPush && player.heft > other.heft * 1.5) continue; // straight through
+      const ahead = ox * tx + oz * tz;
+      const beside = ox * tz - oz * tx;
+      if (ahead > 0.1 && ahead < 2.6 && Math.abs(beside) < 0.95 && (!way || ahead < way.ahead)) way = { ahead, beside };
+    }
+    return way;
+  }
+
+  // Runs in that direction, past whoever is in the way. side: 1 left, -1 right
+  goRound(tx, tz, way, side) {
+    const angle = way ? Math.atan2(1.05 + Math.abs(way.beside) * 0.2, Math.max(0.5, way.ahead)) * side : 0;
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+    Object.assign(this.player.wish, { x: tx * cos + tz * sin, z: tz * cos - tx * sin, gear: 'sprint' });
   }
 
   closest() {
@@ -79,10 +114,11 @@ export class Attacker {
     const pressure = court.pressureOn(player);
     const distance = rimDistance(position, game.hoop);
     const here = court.isGuarded(player) ? withoutDunk(court.zoneOf(player)) : court.zoneOf(player);
-    const value = (zone, three, bothered) => (three ? 2 : 1) * shotChance(character, zone, difficulty, bothered, skill);
+    const value = (zone, three, bothered) => game.valueOf({ three }) * shotChance(character, zone, difficulty, bothered, skill);
     // A step-back of 1.9 m
     const share = (distance + 1.9 * player.speedFactor) / (distance || 1);
-    const back = getShotZone(character, rim.x + (position.x - rim.x) * share, rim.z + (position.z - rim.z) * share, game.hoop.rim);
+    const behind = { x: rim.x + (position.x - rim.x) * share, z: rim.z + (position.z - rim.z) * share };
+    const back = getShotZone(character, behind.x, behind.z, game.hoop.rim);
     const { handles, speed, inside } = character.stats;
     const lane = 0.36 + (handles + speed) / 620 + inside / 900; // getting past the defender works with skill
     const patience = game.patience(this.held);
@@ -91,7 +127,7 @@ export class Attacker {
     const options = [
       ['shoot', value(here.zone, here.three, pressure) - careful * patience],
       ['drive', distance > 2.4 ? (lane - 0.06 * pressure) * getDifficulty(difficulty).drive : 0],
-      ['back', pressure > 0.25 ? value(back.zone, back.three, Math.max(0, pressure - 0.4)) * 0.92 : 0],
+      ['back', pressure > 0.25 && game.isInside(behind) ? value(back.zone, back.three, Math.max(0, pressure - 0.4)) * 0.92 : 0],
       ['pump', pressure > 0.2 && this.faked < 2 ? 0.52 : 0],
       ['dance', distance > 5 ? dribbling + 0.35 * patience : 0.1],
       ['pass', pass ? pass.value : 0],
@@ -101,7 +137,7 @@ export class Attacker {
       option[1] *= 1 - luck + 2 * luck * random();
       if (option[1] > best[1]) best = option;
     }
-    return { kind: best[0], to: pass?.to, time: 0, side: random() < 0.5 ? -1 : 1, until: 0.45 + random() * 0.9, slow: 0 };
+    return { kind: best[0], to: pass?.to, time: 0, side: random() < 0.5 ? -1 : 1, until: 0.45 + random() * 0.9, slow: 0, canStepBack: game.isInside(behind) };
   }
 
   pass() {
@@ -153,19 +189,15 @@ export class Attacker {
     const { court, hoop } = game;
     const distance = rimDistance(player.position, hoop);
     const [tx, tz] = [(rim.x - player.position.x) / (distance || 1), (rim.z - player.position.z) / (distance || 1)];
-    let way = null;
-    for (const other of game.opponentsOf(player)) {
-      const [ox, oz] = [other.position.x - player.position.x, other.position.z - player.position.z];
-      if (player.heft > other.heft * 1.5) continue; // straight through
-      const ahead = ox * tx + oz * tz;
-      const beside = ox * tz - oz * tx; // to the left of the way
-      if (ahead > 0.1 && ahead < 2.6 && Math.abs(beside) < 0.95 && (!way || ahead < way.ahead)) way = { ahead, beside };
+    const way = this.inTheWay(tx, tz);
+    // Round the side where there's more room; keeps the side once chosen. A good
+    // ball handler takes the ball to that side first.
+    if (way && !plan.goes) {
+      plan.goes = true;
+      if (plan.time < 0.1) plan.side = way.beside > 0 ? -1 : 1;
+      if (player.hand !== plan.side && game.random() < player.character.stats.handles / 130) this.handles.change();
     }
-    // Round the side where there's more room; keeps the side once chosen.
-    if (way && plan.time < 0.1) plan.side = way.beside > 0 ? -1 : 1;
-    const angle = way ? Math.atan2(1.05 + Math.abs(way.beside) * 0.2, Math.max(0.5, way.ahead)) * plan.side : 0;
-    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-    Object.assign(player.wish, { x: tx * cos + tz * sin, z: tz * cos - tx * sin, gear: 'sprint' });
+    this.goRound(tx, tz, way, plan.side);
 
     // Somebody helps against you? Then somebody else is free.
     const open = way?.ahead < 1.9 && plan.time > 0.35 && game.bestPass?.(player);
@@ -181,6 +213,9 @@ export class Attacker {
     }
     // Stuck behind the defender: something else.
     plan.slow = player.speed < 2.2 && plan.time > 0.4 ? plan.slow + dt : 0;
-    if (plan.slow > 0.25 || plan.time > DRIVE_SECONDS) this.plan = { ...this.choose(), kind: distance < 7 ? (game.random() < 0.5 ? 'back' : 'shoot') : 'dance' };
+    if (plan.slow <= 0.25 && plan.time <= DRIVE_SECONDS) return;
+    const next = this.choose();
+    const steps = next.canStepBack && game.random() < 0.5;
+    this.plan = { ...next, kind: distance > 7 ? 'dance' : steps ? 'back' : 'shoot' };
   }
 }

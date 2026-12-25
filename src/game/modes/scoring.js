@@ -75,7 +75,7 @@ export function withoutDunk(spot) {
 }
 
 export const ZONE_LABELS = {
-  dunk: 'Dunk', layup: 'Layup', paint: 'Paint', mid: 'Mid-range', three: 'Three', deep: 'Logo range', heave: 'Half-court heave',
+  dunk: 'Dunk', layup: 'Layup', paint: 'Paint', mid: 'Mid-range', three: 'Three', deep: 'Logo range', heave: 'Half-court heave', free: 'Free throw',
 };
 
 // A name for where a shot came from. The hoop is at the top, as on a drawing
@@ -107,8 +107,13 @@ export function ratingFor(stats, zone) {
   if (zone === 'mid') return stats.mid;
   if (zone === 'three' || zone === 'deep' || zone === 'heave') return stats.three;
   if (zone === 'dunk') return stats.dunk;
+  if (zone === 'free') return stats.ft;
   return stats.inside;
 }
+
+// A free throw: nobody is in the way, so only the shooter counts. As wide as
+// their real percentage is good (Curry 91 %, O'Neal 53 %).
+const freeThrowWidth = ({ ft }) => 0.15 * Math.max(0.3, (ft - 35) / 56);
 
 // context: { clutch, onFire, ease: 1 = normal, less = harder }
 export function getGreenWindow(character, zone, context = {}) {
@@ -117,9 +122,11 @@ export function getGreenWindow(character, zone, context = {}) {
   const signature = character.signature?.id;
   if (signature === 'logo-range' && (zone === 'deep' || zone === 'heave')) width = Math.max(width, BASE_WIDTH.three * 1.12);
   if (signature === 'high-release' && zone === 'mid') width *= 1.3;
+  if (signature === 'ankle-breaker' && (zone === 'layup' || zone === 'paint')) width *= 1.2;
   if (signature === 'mamba-mentality' && context.clutch) width *= 2;
   if (context.onFire) width *= 1.35;
   width *= context.ease ?? 1;
+  if (zone === 'free') width = freeThrowWidth(character.stats);
   width = Math.min(0.5, Math.max(0.035, width));
   const perfect = Math.max(0.02, width * 0.28);
   return {

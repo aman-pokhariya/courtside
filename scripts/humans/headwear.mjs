@@ -1,7 +1,7 @@
-// Things that sit on the head and need their own geometry: headbands,
-// cornrows and long hair. Everything is measured on the
-// legend's own skull (rays shot outward from the middle of the head), in
-// millimetres from the eye line, and stored in the legend's .bin file.
+// Things that sit on the head and need their own geometry: headbands and
+// cornrows. Everything is measured on the legend's own skull (rays shot
+// outward from the middle of the head), in millimetres from the eye line, and
+// stored in the legend's .bin file.
 import { smoothstep } from '../../src/game/characters/lookMath.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -147,38 +147,4 @@ export function cornrows(head, { rows = 13, width = 6.2, tail = 48, front = 34 }
     }
   }
   return parts;
-}
-
-// The outer hull of long, combed hair. u runs around the head, v from the
-// crown to the tips. The fourth and fifth numbers of `inner` are not needed:
-// the runtime draws this hull in several layers between scalp and outside.
-export function longHair(head, look) {
-  const around = 120;
-  const down = 26;
-  const crown = [0, 0, look.crown ?? 22];
-  const inner = [];
-  const hull = grid(down, around, true, (u, v) => {
-    const a = u * Math.PI * 2;
-    const angle = Math.abs(a > Math.PI ? a - Math.PI * 2 : a); // 0 front .. PI back
-    // where the hair ends, all the way round
-    const front = look.fringe + 7 * Math.sin(a * 2 + 0.6);
-    const sides = look.sides;
-    const end = angle < 0.62 ? front : angle < 1.12 ? lerp(front, sides, smoothstep(0.62, 1.12, angle)) : angle < 1.9 ? sides : lerp(sides, look.back, smoothstep(1.9, 2.5, angle));
-    const uneven = 5 * Math.sin(a * 7 + 0.7) + 3.5 * Math.sin(a * 13) + 2 * Math.sin(a * 23 + 2);
-    const y = lerp(112, end + uneven * (angle < 0.8 ? 0.8 : 1), v ** 0.9);
-    // rays fan out from the middle of the head; below the ears they go level
-    const o = [0, Math.min(18, y), 42];
-    const up = Math.max(0, Math.min(1, (y - 18) / 94));
-    const tilt = Math.asin(up ** 0.8);
-    const d = v === 0 ? unit([0, 1, (crown[2] - 42) / 95]) : unit([Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt)]);
-    const skin = Math.max(20, head.radius(o, d));
-    const ears = head.radius(o, d, true);
-    const full = look.volume * (0.94 + 0.06 * smoothstep(0, 0.35, v)) * (angle < 0.7 ? lerp(0.86, 1, smoothstep(0.3, 0.7, angle)) : 1);
-    const lock = Math.sin(a * 23 + Math.sin(a * 7) * 2) * 0.5 + Math.sin(a * 41 + 1.3) * 0.3; // locks lift differently
-    let r = Math.max(skin + full + lock * 2.2 * smoothstep(0.15, 0.8, v), ears > skin + 2 ? ears + 3 : 0);
-    if (angle > 2 && y < -40) r = skin + full * 0.9 + 6 * smoothstep(-40, -90, y); // flicks away from the neck
-    inner.push(...add(o, d, skin - 1));
-    return [...add(o, d, r), u, v];
-  });
-  return { ...hull, inner };
 }

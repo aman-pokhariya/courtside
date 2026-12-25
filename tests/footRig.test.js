@@ -59,7 +59,7 @@ function play(model, id, { at, foe, run, when, slide, press, seconds }) {
   me.place(...at, RIM);
   let rival = null;
   if (foe) {
-    rival = new Player(getCharacter('bird'), { team: 1 });
+    rival = new Player(getCharacter('kobe'), { team: 1 });
     court.setPlayers([me, rival]);
     court.rules = { ...court.rules, live: true };
     rival.place(...foe, RIM);

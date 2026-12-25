@@ -1,9 +1,16 @@
-// Graphics quality, sound, music and camera shake. Saved in localStorage.
+// Graphics quality, sound, camera and mouse. Saved in localStorage.
 import { useEffect } from 'react';
 import { sfx } from '../audio/sfx.js';
 import { QUALITY_LEVELS } from '../graphics/quality.js';
 import { store, useGameStore } from '../state/store.js';
 import { useCoarsePointer } from './TouchControls.jsx';
+
+const Slider = ({ label, ...input }) => (
+  <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold">
+    <span className="shrink-0">{label}</span>
+    <input type="range" className="w-full accent-orange-500" {...input} />
+  </label>
+);
 
 function Toggle({ label, value, onChange }) {
   return (
@@ -46,11 +53,10 @@ export default function SettingsPanel() {
       <Toggle label="Sound effects & crowd" value={settings.sound} onChange={(sound) => set({ sound })} />
       <Toggle label="Music" value={settings.music} onChange={(music) => set({ music })} />
       <Toggle label="Camera shake" value={settings.cameraShake} onChange={(cameraShake) => set({ cameraShake })} />
+      <Toggle label="Change hands by itself when they grab" value={settings.autoHand} onChange={(autoHand) => set({ autoHand })} />
       {hasKeyboard && <Toggle label="Show keyboard help in game" value={settings.showControls} onChange={(showControls) => set({ showControls })} />}
-      <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold">
-        <span className="shrink-0">Volume</span>
-        <input type="range" min="0" max="1" step="0.05" value={settings.volume} onChange={(e) => set({ volume: Number(e.target.value) })} className="w-full accent-orange-500" />
-      </label>
+      <Slider label="Volume" min="0" max="1" step="0.05" value={settings.volume} onChange={(e) => set({ volume: Number(e.target.value) })} />
+      {hasKeyboard && <Slider label="Mouse speed" min="0.3" max="2.5" step="0.1" value={settings.mouseSpeed} onChange={(e) => set({ mouseSpeed: Number(e.target.value) })} />}
     </div>
   );
 }

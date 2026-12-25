@@ -1,7 +1,7 @@
 // The moving body of a legend: walking and running clips, recorded moves, the
 // arm and leg rigs for dribbling and shooting, celebrations, and the clothes.
 // Used by HumanPlayer.jsx, by the dev pages and by the tests.
-import { AnimationMixer, MathUtils } from 'three';
+import { AnimationMixer, MathUtils, Vector3 } from 'three';
 import { applyBodyBuild } from '../characters/bodyBuild.js';
 import { dressingSteps } from '../characters/bodyDress.js';
 import { createCelebrationRig } from '../characters/celebrationRig.js';
@@ -14,6 +14,7 @@ import { createShotRig } from './shotRig.js';
 const TARGET_HEIGHT = 1.88; // every legend is built at 1.88 m; the game scales the actor to their real height
 export const LOCOMOTION_CLIPS = PLAYER_ANIMATIONS.filter(([name]) => name !== 'jump');
 const STEPPING = ['walk', 'run', 'sprint'];
+const joint = new Vector3();
 // Speed (m/s) at which a clip looks right, and how far it may be stretched.
 const PACE = { walk: [2.2, 0.45, 1.3], run: [4.5, 0.65, 1.4], sprint: [7.2, 0.7, 1.35] };
 
@@ -44,6 +45,7 @@ export class LegendBody {
     this.shot = createShotRig(scene, this.dressing);
     this.celebration = createCelebrationRig(scene);
     this.feet = createFootRig(scene, dressing.shoes);
+    this.head = scene.getObjectByName('Head');
   }
 
   dispose() {
@@ -76,6 +78,13 @@ export class LegendBody {
     this.feet.apply(actor);
     // Last: the shorts and jersey react to the final pose (cloth physics).
     this.dressing.update(dt);
+    if (motion.view) this.lookThrough(motion.view, actor);
+  }
+
+  // For the first person view (play/FollowCamera.js).
+  lookThrough(view, actor) {
+    this.dressing.human.showHead(!view.on);
+    if (view.on) view.head.copy(actor.worldToLocal(this.head.getWorldPosition(joint)));
   }
 
   // Standing, walking, running or sprinting.

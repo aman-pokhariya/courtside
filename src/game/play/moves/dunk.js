@@ -14,6 +14,7 @@ const local = new Vector3();
 
 export function startDunk(player, court, zone, hoop) {
   const { position, character, heightScale, pose } = player;
+  player.charge.hoop = hoop;
   const rim = rimPoint(hoop);
   const signature = character.signature?.id;
   const length = Math.hypot(rim.x - position.x, rim.z - position.z) || 1;

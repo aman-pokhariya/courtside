@@ -27,7 +27,7 @@ const BODY_TWEAKS = {
   shaq: { thigh: 1.05, calf: 1.06, neck: 1.07, armLength: 0.01 },
   iverson: { armLength: 0.025, thigh: 0.95, calf: 0.95 },
   durant: { armLength: 0.05, legLength: 0.04, neckLength: 0.07, thigh: 0.92, calf: 0.9, neck: 0.96 },
-  bird: { thigh: 0.98, calf: 0.96 },
+  kyrie: { armLength: 0.01, thigh: 1.0, calf: 0.99 },
 };
 
 const towards = (k, value) => 1 + k * (value - 1);

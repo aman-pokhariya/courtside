@@ -12,12 +12,15 @@ import {
   formatClock,
   getActiveSpot,
   getFinalScore,
+  getLength,
   getMode,
   getModeScoreboard,
+  getRuleset,
   getShotPoints,
   isClutch,
   MODES,
   RACK_RADIUS,
+  RULESETS,
   startMode,
   THREE_POINT_RACKS,
   tickMode,
@@ -28,7 +31,7 @@ import { isThreePointer } from '../src/game/modes/scoring.js';
 const curry = getCharacter('curry');
 const jordan = getCharacter('jordan');
 const lebron = getCharacter('lebron');
-const bird = getCharacter('bird');
+const kyrie = getCharacter('kyrie');
 const NORTH = HOOPS.find((hoop) => hoop.id === 'north').rim;
 
 const MAKE_TWO = { made: true, zone: 'mid', three: false, distance: 5, grade: 'good' };
@@ -55,6 +58,20 @@ test('every mode is listed once with the fields the menus need', () => {
     assert.ok(Array.isArray(mode.rules) && mode.rules.length > 0, `${mode.id}.rules`);
   }
   assert.equal(getMode('nope').id, 'shootaround', 'unknown ids fall back to shootaround');
+});
+
+test('3 on 3 has two sets of rules, each with a short and an official game', () => {
+  assert.deepEqual(RULESETS.map(({ id }) => id), ['nba', 'street']);
+  for (const { id, name, rules, lengths } of RULESETS) {
+    assert.ok(name && rules.length, id);
+    assert.deepEqual(lengths.map((length) => length.id), ['short', 'official']);
+    for (const length of lengths) assert.ok(length.name && length.seconds > 0, `${id}/${length.id}`);
+    assert.ok(getLength(id, 'short').seconds < getLength(id, 'official').seconds);
+    assert.equal(getLength(id, 'endless').id, 'official');
+  }
+  assert.equal(getRuleset('nope').id, 'nba');
+  assert.ok(getLength('nba', 'short').overtime > 0 && !getLength('nba', 'short').goal, 'the clock decides');
+  assert.equal(getLength('street', 'official').goal, 21);
 });
 
 test('fresh mode state: shootaround runs at once, other modes wait for the countdown', () => {
@@ -114,7 +131,7 @@ test('shootaround points: 2s, 3s and signature bonuses', () => {
   assert.equal(getShotPoints(free, MISS, curry), 0);
   const deep = { made: true, zone: 'deep', three: true, distance: 12, grade: 'good' };
   assert.equal(getShotPoints(free, deep, curry), 4, 'Logo Range bonus');
-  assert.equal(getShotPoints(free, deep, bird), 3);
+  assert.equal(getShotPoints(free, deep, kyrie), 3);
   const dunk = { made: true, zone: 'dunk', three: false, distance: 1, grade: 'good' };
   assert.equal(getShotPoints(free, dunk, jordan), 3, 'Air Time bonus');
   assert.equal(getShotPoints(free, dunk, lebron), 2);
@@ -159,10 +176,6 @@ test('three-point contest: 5 racks of 5, money balls, ends after ball 25', () =>
   const after = applyShot(state, MAKE_THREE, curry);
   assert.equal(after.points, 0);
   assert.equal(after.state, state, 'no shots count after the end');
-  // Larry Legend: money balls are worth 3.
-  let birdState = startMode(createModeState('three-point'));
-  for (let i = 0; i < 25; i += 1) birdState = applyShot(birdState, MAKE_THREE, bird).state;
-  assert.equal(birdState.score, 35);
   // Misses still use up balls.
   let misses = startMode(createModeState('three-point'));
   for (let i = 0; i < 25; i += 1) misses = applyShot(misses, MISS, curry).state;

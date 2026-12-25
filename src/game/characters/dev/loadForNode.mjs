@@ -30,7 +30,7 @@ export function loadModel(name) {
 export async function loadHumanFiles(id) {
   base ??= parsePack(await read('humans/base.bin'));
   moves ??= parsePack(await read('humans/moves.bin'));
-  const textures = Object.fromEntries(['head', 'body', 'hair', 'eye', 'pores', 'curls', 'strands', 'braid'].map((name) => [name, new Texture()]));
+  const textures = Object.fromEntries(['head', 'body', 'hair', 'eye', 'pores', 'curls', 'braid'].map((name) => [name, new Texture()]));
   return { id, base, moves, shape: parsePack(await read(`humans/${id}.bin`)), textures };
 }
 

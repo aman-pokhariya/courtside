@@ -1,6 +1,6 @@
-// Headbands, cornrows and long hair. Their geometry comes
-// ready-made from scripts/humans/headwear.mjs; here they get their materials
-// and are attached to the head bone, so they follow every move of the head.
+// Headbands and cornrows. Their geometry comes ready-made from
+// scripts/humans/headwear.mjs; here they get their materials and are attached
+// to the head bone, so they follow every move of the head.
 import * as THREE from 'three';
 
 function pieceGeometry(arrays, name, range, toHead) {
@@ -9,7 +9,6 @@ function pieceGeometry(arrays, name, range, toHead) {
   geometry.setAttribute('position', new THREE.BufferAttribute(read('position'), 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(arrays[`${name}.uv`], 2));
   geometry.setIndex(new THREE.BufferAttribute(arrays[`${name}.index`], 1));
-  if (arrays[`${name}.inner`]) geometry.setAttribute('inner', new THREE.BufferAttribute(read('inner'), 3).applyMatrix4(toHead));
   geometry.applyMatrix4(toHead);
   geometry.computeVertexNormals();
   return geometry;
@@ -67,42 +66,6 @@ function braidMaterial(colour, tile) {
   return material;
 }
 
-// Long hair: the hull is drawn in layers from the scalp outward; each layer
-// keeps only some strands, fewer and shorter the further out it is.
-function longHairMaterial(colour, tile, count) {
-  const material = new THREE.MeshPhysicalMaterial({ name: 'legend-long-hair', color: colour, roughness: 0.5, ior: 1.55, side: THREE.DoubleSide });
-  material.defines = { USE_UV: '' };
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTile = { value: tile };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float layer;\nattribute vec3 inner;\nvarying float vLayer;')
-      .replace('#include <begin_vertex>', 'vec3 transformed = mix( inner, position, layer );\nvLayer = layer;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uTile;\nvarying float vLayer;')
-      .replace('#include <map_fragment>', /* glsl */ `
-	// each layer has its own strands, a little wavy, gathered into locks
-	float wave = sin( vUv.y * 11.0 + vUv.x * 60.0 ) * 0.0022 + sin( vUv.y * 5.0 + vUv.x * 31.0 ) * 0.004 * vUv.y;
-	vec3 strand = texture2D( uTile, vec2( ( vUv.x + wave ) * 19.0 + vLayer * 0.37, vUv.y * 0.7 + vLayer * 0.21 ) ).rgb;
-	vec3 lock = texture2D( uTile, vec2( ( vUv.x + wave ) * 6.0 + 0.4, vUv.y * 0.3 + vLayer * 0.03 ) ).rgb;
-	float hair = strand.r * 0.55 + lock.r * 0.45;
-	// ragged tips, thinner outside
-	float cut = mix( 0.1, 0.56, vLayer * vLayer ) + smoothstep( 0.6, 1.0, vUv.y ) * mix( 0.3, 0.6, vLayer );
-	if ( hair < cut ) discard;
-	float shadeOfLock = smoothstep( 0.25, 0.7, lock.r );
-	diffuseColor.rgb *= mix( 0.26, 1.0, vLayer ) * ( 0.42 + 1.1 * strand.r ) * mix( vec3( 0.66, 0.6, 0.52 ), vec3( 1.14, 1.1, 1.02 ), shadeOfLock );`)
-      .replace('#include <normal_fragment_maps>', /* glsl */ `
-	normal *= faceDirection;
-	normal = normalize( normal + ( strand.g - 0.5 ) * 0.9 * normalize( dFdx( vViewPosition ) * dFdy( vUv.y ) - dFdy( vViewPosition ) * dFdx( vUv.y ) ) );`)
-      .replace('#include <aomap_fragment>', /* glsl */ `
-	float air = mix( 0.3, 1.0, vLayer );
-	reflectedLight.indirectDiffuse *= air;
-	reflectedLight.indirectSpecular *= air * air * 0.6;
-	reflectedLight.directSpecular *= air * 0.8;`);
-  };
-  material.customProgramCacheKey = () => 'legend-long-hair';
-  return material;
-}
-
 export function createHeadwear({ shape, range, look, toHead, headBone, textures }) {
   const { arrays } = shape;
   const group = new THREE.Group();
@@ -130,17 +93,6 @@ export function createHeadwear({ shape, range, look, toHead, headBone, textures 
     }));
   }
   if (arrays['braids.position']) add('braids', pieceGeometry(arrays, 'braids', range, toHead), braidMaterial(look.hair.color, textures.braid));
-  if (arrays['long.position']) {
-    const layers = 16;
-    const flat = pieceGeometry(arrays, 'long', range, toHead);
-    closeSeam(flat, 121);
-    const geometry = new THREE.InstancedBufferGeometry();
-    for (const [key, attribute] of Object.entries(flat.attributes)) geometry.setAttribute(key, attribute);
-    geometry.setIndex(flat.index);
-    geometry.setAttribute('layer', new THREE.InstancedBufferAttribute(Float32Array.from({ length: layers }, (_, i) => (layers - i) / layers), 1));
-    geometry.instanceCount = layers;
-    add('long-hair', geometry, longHairMaterial(look.hair.color, textures.strands));
-  }
   headBone.add(group);
   return {
     meshes: group.children,

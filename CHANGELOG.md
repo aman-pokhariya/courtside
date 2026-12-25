@@ -1,5 +1,65 @@
 # Changelog
 
+## 2.4.0 — Mouse, both hands and NBA rules (2026-12-25)
+
+You now turn the view with the mouse, dribble with either hand, can play through your legend's eyes, and choose NBA rules in 3 on 3. The new controls are in the [README](README.md#how-to-play).
+
+### Mouse and camera
+1. **The mouse turns the view.** The game takes the mouse when you press Start, and `Esc` gives it back and pauses. The camera stands right behind your shoulder, and it stops in front of walls, fences and hoops instead of going through them (`play/Controls.js`, `play/FollowCamera.js`, `court/courtCamera.js`).
+2. **Two buttons, two jobs.** With the ball, left shoots and right changes hands. In defence, left grabs at the ball and right jumps. All the keys still work.
+3. **First person.** Press `V` to see the game through your player's eyes. The ball bounces a little higher and further in front of you there, so that you can see it. The game remembers the view you used last.
+4. **Mouse speed** is a new slider in the settings.
+
+### Both hands
+5. **Change hands.** The right mouse button, `X`, or HAND on a phone takes the ball to the other side with a crossover, and you're a bit faster for a moment afterwards. If you go for a layup, you finish with the hand that has the ball (`court/dribbleMotion.js`, `play/moves/layup.js`).
+6. **Defenders grab at one side.** They wind up first, and a red mark shows you where. Change hands in time, and they stumble while you run past. If you don't, they may take the ball (`play/moves/reach.js`).
+7. **A dot in the middle of the screen.** In defence, put it on the ball and click, and the ball is yours, even while they dribble. The dot is green when it would work, and orange when their body is in the way (`ui/AimDot.jsx`, `play/defence.js`).
+8. **The computer can do it too.** Your opponents change hands when you grab, keep the ball away from you and run past you on the free side. How well they do it depends on the level and on the legend (`match/handles.js`).
+9. **Help if you want it.** With the setting "Change hands by itself when they grab", your player does it alone.
+
+### 3 on 3 with NBA rules
+10. **You choose the rules in the menu.** "Street rules" are the ones from version 2.3.0. "NBA rules" are new (`match/nba.js`).
+11. **Points and time.** A basket counts 2 or 3, a free throw 1. There are four quarters, 24 seconds to shoot (14 after a rebound in attack), and overtime after a tie.
+12. **Fouls.** It's a foul to hit the arm instead of the ball, to run or jump into somebody who shoots, and to run over a defender who stands still. After too many fouls in a quarter, every foul gives free throws.
+13. **Free throws.** You shoot yours yourself, while the others line up beside the paint. Every legend has a new rating for them that follows the real career numbers: 91 for Steph Curry, 53 for Shaquille O'Neal.
+14. **Losing the ball.** That happens when you step over a line, when you were the last to touch a ball that goes out, or after 3 seconds in the paint.
+15. **Goaltending.** Touch a shot on its way down into the basket, and it counts.
+16. **The computer players know the rules.** They stay away from the lines, brake in front of a shooter, and grab at the ball less often than on the street.
+
+### Kyrie Irving
+17. **Kyrie Irving replaces Larry Bird,** with a body, face, curly hair and beard made in the same way as those of the other seven (`scripts/humans/legends.mjs`). The ability is **Ankle Breaker**: the quickest change of hands in the game, defenders who fall for it need longer to recover, and layups have a bigger green window. The jersey says DALLAS.
+
+### Courts
+18. **Red Rock Canyon and Under the Bridge are gone,** with all of their code and pictures. That leaves eight courts.
+19. **The clock above the arena's hoops works.** It used to say 24 all the time. In 3 on 3 it now shows the shot clock and the time left, in the Blitz and the Three-Point Contest the seconds, in 1 on 1 the score, and in Shootaround your points (`court/hoopClock.js`).
+
+### Phones
+20. **A HAND button,** and the buttons are in two rows now, so that all of them fit. On a short phone the camera looks further down, so that your player isn't behind the buttons.
+
+### Bugs found on the way
+21. **A game against others could hang forever.** If somebody grabbed the ball in the short moment between letting go of the shoot button and the ball leaving the hand, the game kept waiting for a shot that never came. Nobody could pick up the ball any more.
+22. **A second hop.** If you pressed jump while you were still in the air after a shot, your player popped up again after landing.
+23. **The first shot went the wrong way.** In Shootaround and the Blitz you started closer to the hoop behind you, so that's where your first shot went. Now you start closer to the one you see. Around the middle of the court, a shot goes to the hoop you look at.
+24. **A black picture for the rest of the game.** That could happen during a layup, in browsers that round their clock: two pictures at exactly the same moment made the game divide by zero.
+25. **Messages on top of each other.** "ON FIRE!" covered the message about your third basket in a row. Each one has its own line now.
+
+### Files
+26. **New:** `match/nba.js`, `match/handles.js`, `court/hoopClock.js`, `play/views.js`, `ui/AimDot.jsx`, and four files with tests.
+27. **Removed:** `venues/canyon/`, `venues/bridge/` and their pictures, and the files for Larry Bird.
+
+### Checked after the changes
+- 254 of 254 unit tests pass (200 before), and the finished build works.
+- Browser tests: `smoke.mjs` 32 of 32, `gameplay.mjs` 15 of 15, `versus.mjs` 70 of 70, `online.mjs` 9 of 9 and `memory.mjs` 8 of 8, with no errors in the console.
+- The computer played whole games against itself with both kinds of rules on every level. None of them got stuck, and the scores stayed close.
+- Every court was looked at from every view, also from the edges, where the camera has the least room.
+- Frame rate on a PC with integrated AMD graphics, Medium: 45 frames per second in the arena with 1 on 1, 49 in first person, 48 with 3 on 3, and 54 in the gym with 3 on 3. That's about the same as before.
+
+### Good to know
+- These parts of the NBA rules are left out: travelling and double dribble (the game dribbles for you, so they can't happen), jump balls, timeouts and substitutes. 1 on 1 has no fouls.
+- On a phone there is no dot. Whether STEAL works depends on both players and on where you stand.
+- The old courts and Larry Bird are still in the git history, in version 2.3.0.
+- All of this was tested in Microsoft Edge on one PC. Phones were only simulated.
+
 ## 2.3.0 — Play against others (2026-12-25)
 
 Three new modes against the computer, new moves, much shorter loading, and real people in the stands. [HOW-THE-PLAYERS-WORK.md](HOW-THE-PLAYERS-WORK.md) explains the new technology in plain language.

@@ -9,6 +9,7 @@ import { landing } from '../src/game/match/defender.js';
 import { DuelGame } from '../src/game/match/duel.js';
 import { Court } from '../src/game/play/Court.js';
 import { Player } from '../src/game/play/Player.js';
+import { BEYOND } from '../src/game/play/tuning.js';
 import { flatDistance, rimPoint } from '../src/game/play/space.js';
 
 const STEP = 1 / 60;
@@ -185,4 +186,18 @@ test('defenders learn: the more you fake, the less they jump', () => {
 test('the computer knows where a loose ball comes down', () => {
   const spot = landing({ position: { x: 0, y: 3, z: -17 }, velocity: { x: 1, y: 2, z: 3 } }, 1.9);
   assert.ok(spot.x > 0.3 && spot.z > -16 && spot.time > 0.3 && spot.time < 1);
+});
+
+test('a ball that lies in the corner can be picked up', () => {
+  const { court, players: [me, other], game, run } = newGame();
+  run(1, () => game.state.phase === 'live');
+  const { maxX, minZ } = court.rules.area;
+  other.place(0, -8);
+  me.place(maxX, minZ);
+  court.ball.setState('free');
+  court.ball.position.set(maxX + BEYOND, 0.12, minZ - BEYOND);
+  court.ball.velocity.set(0, 0, 0);
+  court.ball.setState('loose');
+  run(0.5, () => court.ball.holder);
+  assert.equal(court.ball.holder, me);
 });

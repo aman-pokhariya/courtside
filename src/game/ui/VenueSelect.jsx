@@ -68,10 +68,13 @@ export default function VenueSelect() {
       const move = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1, ArrowDown: cols, KeyS: cols, ArrowUp: -cols, KeyW: -cols }[e.code];
       if (move) {
         e.preventDefault();
+        document.activeElement?.blur?.(); // from now on Enter picks the venue
         setIndex((i) => (i + move + VENUES.length) % VENUES.length);
         gameEvents.emit('ui:hover');
       }
-      if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) { e.preventDefault(); choose(); }
+      // On a button, Enter and Space press that button.
+      const onButton = document.activeElement?.closest?.('button');
+      if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && !onButton) { e.preventDefault(); choose(); }
       if (e.code === 'KeyR') random();
       if (e.code === 'Escape') back();
     };
@@ -87,7 +90,7 @@ export default function VenueSelect() {
         <h1 className="font-display text-3xl tracking-[0.12em] sm:text-4xl">CHOOSE VENUE</h1>
         <span className="flex items-center gap-2 rounded-xl glass px-3 py-1.5 text-xs font-bold">
           <span className="grid size-7 place-items-center rounded-lg font-display text-sm text-white" style={{ background: character.kit.jersey }}>{character.number}</span>
-          {character.name}
+          <span className="max-sm:hidden">{character.name}</span>
         </span>
       </header>
 

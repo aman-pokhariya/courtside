@@ -53,6 +53,7 @@ export class Controls {
     this.keys.clear();
     Object.assign(this.joystick, { x: 0, y: 0, far: false });
     this.court.cancelShoot();
+    if (this.court.me) Object.assign(this.court.me, { holdsShoot: false, shootsNext: false });
   }
 
   // ---- what the buttons do ---------------------------------------------------------
@@ -166,6 +167,7 @@ export class Controls {
   update(dt) {
     const { court, camera } = this;
     const { me } = court;
+    camera.still = court.paused;
     if (!me) return;
     let [right, forward] = [0, 0];
     if (!court.locked && !court.paused) {
@@ -230,9 +232,10 @@ export class Controls {
     const active = () => this.enabled && !court.paused;
     const handlers = [
       [window, 'keydown', (event) => {
-        if (!active() || event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+        if (event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
         const { code, repeat } = event;
-        if (code in MOVE_KEYS) this.keys.add(code);
+        if (code in MOVE_KEYS) this.keys.add(code); // also during the countdown
+        if (!active()) return;
         if (code.startsWith('Arrow') || code === 'Space') event.preventDefault();
         if (repeat) return;
         if (code === 'CapsLock') {

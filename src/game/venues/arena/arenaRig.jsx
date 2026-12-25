@@ -39,8 +39,9 @@ export function useArenaEvents() {
         if (shot.position) arenaPulse.lastMakeHoop = shot.position.z < 0 ? 'north' : 'south';
       }),
       gameEvents.on('dunk', (dunk) => {
-        flashFor(dunk, 1);
-        cheer(1);
+        const home = dunk.yours !== false;
+        flashFor(dunk, home ? 1 : 0.5);
+        cheer(home ? 1 : 0.55);
       }),
       gameEvents.on('fire:start', (payload) => {
         arenaPulse.fire = true;

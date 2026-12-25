@@ -109,6 +109,8 @@ function loadRecords() {
   const records = load(RECORDS_KEY, {});
   for (const [modeId, record] of Object.entries(records)) {
     if (!record || typeof record !== 'object' || !Number.isFinite(record.score)) delete records[modeId];
+    // Only Larry Bird could get more than 30, and he isn't in the game any more.
+    else if (modeId === 'three-point' && record.score > 30) delete records[modeId];
   }
   return records;
 }

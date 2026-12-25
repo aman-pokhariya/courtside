@@ -397,3 +397,22 @@ test('whole games end on every level, by the rules', () => {
   assert.ok(total.makes / total.attempts > 0.35 && total.makes / total.attempts < 0.72, JSON.stringify(total));
   assert.ok(total.freeMakes / total.freeThrows > 0.5, JSON.stringify(total));
 });
+
+test('too late for the last free throw: the other team really gets the ball', () => {
+  const { court, players: [me, , , jordan], game, calls, run } = newGame();
+  court.pressShoot();
+  game.foul(jordan, me);
+  run(8, () => court.atLine === me && court.ball.holder === me);
+  game.line.left = 1;
+  run(14, () => calls.at(-1).title === 'TOO LATE');
+  assert.equal(game.state.ball, 1);
+  run(2, () => court.ball.holder?.team === 1);
+  assert.equal(court.ball.holder?.team, 1);
+});
+
+test('the seconds in the paint start again when the ball changes sides', () => {
+  const { court, players: [, shaq, , jordan], game } = newGame();
+  game.inPaint.set(shaq, 2.5);
+  court.give(jordan);
+  assert.equal(game.inPaint.get(shaq), undefined);
+});

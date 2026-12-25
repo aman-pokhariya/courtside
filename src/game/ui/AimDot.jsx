@@ -2,12 +2,14 @@
 //   small and white   nothing to grab
 //   a ring round it   the ball is close enough: put the dot on it
 //   green             on the ball: a left click takes it
-//   orange            on the ball, but their body is in the way (that would be a foul)
+//   orange            on the ball, but a grab would be a foul: their body is in the
+//                     way, or they are going up with it
 // A red bracket on one side: somebody grabs at your ball on that side. Change hands!
 //
 // Like the shot meter it reads the game before every picture and writes straight
 // to the page, without rendering React again.
 import { useEffect, useRef } from 'react';
+import { sideInView } from '../play/defence.js';
 
 export default function AimDot({ court }) {
   const dot = useRef(null);
@@ -25,7 +27,7 @@ export default function AimDot({ court }) {
       const near = court.canReach() && me.action === 'free';
       const state = !near ? '' : court.isOnBall ? 'ball' : court.aim === 'ball' ? 'body' : 'near';
       if (dataset.state !== state) dataset.state = state;
-      const threat = court.threat ? (court.threat.side < 0 ? 'right' : 'left') : '';
+      const threat = court.threat ? sideInView(sight, me.position, court.ball.position) : '';
       if (dataset.threat !== threat) dataset.threat = threat;
     };
     loop();

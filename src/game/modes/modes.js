@@ -44,7 +44,7 @@ export const MODES = [
     name: 'Shootaround',
     tagline: 'Free play. Both hoops. No clock.',
     description: 'Warm up, test every legend, chase your own rebounds and try layups, dunks, logo threes and half-court heaves.',
-    rules: ['2 or 3 points per make', 'Chase rebounds or press R', 'Press Esc any time to finish'],
+    rules: ['2 or 3 points per make', 'Chase the rebounds, or call the ball back', 'Finish whenever you like'],
     timeLimit: null,
     autoReturn: false,
     lowerIsBetter: false,

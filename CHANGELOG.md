@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.4.1 — No more black boxes, and a better first person (2026-12-25)
+
+1. **Black boxes in the picture.** With High or Ultra graphics, big black boxes could flash up for a moment, mostly when a player stood behind the glass of the hoop. The bug was in the game since version 2.2.0. Low and Medium never had it, because their hoops have simpler glass.
+   - **Why it happened:** behind that glass, the graphics card works out several points per pixel. Right at the edge of an ear or a nostril, a number that should be 0 could then turn into something like -0.1. The skin shader worked out a power of it, and a power of a negative number isn't a number at all. The glow around bright lights and the shiny floor mix neighbouring pixels, so one broken pixel became a whole black box.
+   - **The fix:** these numbers are kept between 0 and 1 before the shader uses them (`characters/human/skinMaterial.js`). A new test in `humans.test.js` checks that no line gets around it.
+2. **First person cut your own arms open.** In shots, layups and dunks, your arms and the ball came closer to the eyes than the camera can see. So you looked into an open arm, or the ball was gone. Now the view moves up to the top of the head until the shot is over, and you see your hands, the ball and the hoop (`play/FollowCamera.js`). The new `firstPerson.test.js` plays these moves and measures the distance to the arms and the ball in every picture.
+3. **New pictures of the courts in the menu.** The one of the park still showed Larry Bird, and all of them were older than the new players and the moving crowd. Now every court shows a different legend, and you see more of the place around it (`scripts/e2e/thumbs.mjs`).
+4. **The sky of Skyline Rooftop** had a power of a negative number too, in the glow of the city at the horizon. Some graphics cards don't allow that, so it's written in another way now (`venues/rooftop/RooftopVenue.jsx`).
+
+### Bug hunt through the whole game
+The most serious ones first:
+
+5. **A legend could come back with black skin and no hair**, for example after 1, 2, 3 and back to 1 in the legend menu. To save memory, the game throws away the pictures of legends who left the screen, and it threw away pictures that somebody was about to wear again (`characters/human/humanAssets.js`).
+6. **A layup after the buzzer counted.** Whoever still held the ball at the whistle or at the end of the game could score, and even change the winner (`match/halfCourt.js`).
+7. **NBA rules:** when you were too late for your last free throw, the other team should have got the ball, but the shooter kept it. And seconds in the paint from an earlier attack still counted, so "3 SECONDS" could come too early (`match/nba.js`).
+8. **1 on 1 could hang** when the ball lay in the very corner of the court, where nobody could reach it (`play/Court.js`).
+9. **Overtime in 3 on 3:** a shot that you were holding when the time ran out went on, and a 2-point shot could win at once. A grab that began just before a whistle could still take the ball, too (`match/threes.js`).
+10. **The dot was green when a grab was a foul.** While somebody goes up for a layup or a dunk, it's orange now (`play/Court.js`).
+11. **After a pause** in 1 on 1 and 3 on 3, you looked at the hoop instead of where you looked before, and a shoot button that you held before the pause still counted as pressed (`play/FollowCamera.js`, `play/Controls.js`).
+12. **More for the camera and the mouse:** in first person, an arm came too close to the eyes in rebounds. In Broadcast and Sky Cam, the mouse tilted the view for good. The red mark beside the dot was on the wrong side when you ran toward the camera. Keys that you hold during the countdown count now.
+13. **The fans** groaned when your opponent missed, and cheered for their dunks as loudly as for yours (`audio/eventBridge.js`).
+14. **Buttons had the wrong colours and text sizes.** One line in `index.css` beat all the classes for text. SHOOT is easy to read now, and "Quit to title" is red.
+15. **Enter in the menus:** on Settings, Records or Back it also started the game or went on to the next screen. Now it presses the button you're on.
+16. **On phones,** the messages talked about the key `R` instead of the BALL button. After a restart, your player could run on alone. On an iPhone with a notch, the page no longer goes under the notch.
+17. **Small ones:** the rival's foot shadows stayed at centre court when you changed the graphics to or from Low during a game. The trail of the ball was shorter on fast screens. The title page still said "ten courts". A Three-Point record above 30 is deleted, because only Larry Bird could get one.
+
+Known and still open: when you change from Medium to Low graphics during a game, edges look jagged until you leave the game.
+
+### Checked after the changes
+- 270 of 270 unit tests pass (254 before), and the finished build works.
+- With High graphics, a script looked for broken pixels in 231 pictures on each of the eight courts, and found none. Before the fix, 18 of 126 pictures of a 3 on 3 in the arena had some.
+- First person: nothing is cut open in 18,896 pictures of shots, layups and dunks with all eight legends. Before the fix, it was 358 of 7,086 with three legends.
+- Browser tests: `versus.mjs` 70 of 70, `gameplay.mjs` 15 of 15 and `smoke.mjs` 32 of 32, with no error in the console.
+
 ## 2.4.0 — Mouse, both hands and NBA rules (2026-12-25)
 
 You now turn the view with the mouse, dribble with either hand, can play through your legend's eyes, and choose NBA rules in 3 on 3. The new controls are in the [README](README.md#how-to-play).

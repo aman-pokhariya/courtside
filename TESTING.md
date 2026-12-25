@@ -24,6 +24,7 @@ Runs every `tests/*.test.js` file with Node's built-in test runner. It takes abo
 | `defence.test.js` | Pressure on a shot, blocks, steals with and without the dot, rebounds, the defensive stance |
 | `hands.test.js` | Changing hands, dodging a grab, layups with either hand |
 | `controls.test.js` | What the mouse buttons do, how the mouse turns the view, first person, which hoop a shot goes to |
+| `firstPerson.test.js` | In first person, the camera never cuts your arms or the ball open, and never shows your own neck |
 | `obstacles.test.js` | Hoop supports are solid for players and balls |
 | `footRig.test.js` | Shoes never go through the floor |
 | `courtCamera.test.js`, `dribbleMotion.test.js`, `playerAnimations.test.js`, `shotRig.test.js` | Camera limits, dribbling, the animations and the shooting pose |
@@ -31,6 +32,7 @@ Runs every `tests/*.test.js` file with Node's built-in test runner. It takes abo
 | `roster.test.js` | Every legend has complete, sane data (stats 0 to 100, colours, signature abilities) |
 | `characters.test.js`, `body.test.js` | The bodies of the legends, built on the animated skeleton |
 | `humans.test.js` | The body files: complete and small, joints on the skeleton, faces at least 2 mm apart, eyes close when blinking |
+| `humanAssets.test.js` | The skin and hair of a legend you come back to are still there, and the memory of the others is freed |
 | `clothSim.test.js` | The cloth physics: falls, swings, settles, doesn't stretch, stays out of the body and on its own side of the leg |
 | `clothes.test.js` | Plays the real running, sprinting and jumping animations: no skin may show through the clothes. For all legends and moves: `node src/game/characters/dev/pokeCheck.mjs` |
 | `hemBones.test.js` | The simpler clothes of the other players: they swing and come back |
@@ -84,10 +86,10 @@ With `npm run dev` running, these pages show one thing at a time:
 | `/src/game/characters/dev/harness.html?lineup=curry,jordan,kobe` | Legends side by side |
 | `/src/game/crowd/dev/crowd.html` | The people of the crowd, close up |
 
-## 4. Latest results (2026-12-25, version 2.4.0)
+## 4. Latest results (2026-12-25, version 2.4.1)
 
 - `npm run build`: passes.
-- `npm test`: **254 passed, 0 failed**.
+- `npm test`: **270 passed, 0 failed**.
 - `smoke.mjs`: **32 of 32 checks passed**, 0 console errors.
 - `gameplay.mjs`: **15 of 15 steps passed**, 0 console errors.
 - `versus.mjs`: **70 of 70 checks passed** (11 for H-O-R-S-E, 12 for 1 on 1, 11 for the mouse, 14 for 3 on 3 with street rules, 10 with NBA rules, 12 on a phone).
@@ -126,4 +128,19 @@ With `npm run dev` running, these pages show one thing at a time:
 | 19 | Low | Jump pressed again in the air after a shot: the player popped up a second time after landing. | `src/game/play/Court.js` | Jumping needs both feet on the floor. Test: `defence.test.js`. | Fixed in 2.4.0 |
 | 20 | Cosmetic | The clock above the arena's hoops always said 24. | `src/game/venues/shared/Hoop.jsx` | It shows the clock or the points of the game. Test: `hoopClock.test.js`. | Fixed in 2.4.0 |
 | 21 | Cosmetic | Two big messages at once ("SLAM DUNK!" and "ON FIRE!") covered each other. | `src/game/effects/ScreenFx.jsx` | Each has a line of its own. | Fixed in 2.4.0 |
+| 22 | **High** | With High or Ultra graphics, big black boxes flashed up, mostly when a player stood behind the glass of the hoop. A number just below 0 in the skin shader gave a pixel that isn't a number, and the glow and the shiny floor spread it. | `src/game/characters/human/skinMaterial.js` | The numbers from the body file are kept between 0 and 1. Test: `humans.test.js`. | Fixed in 2.4.1 |
+| 23 | Medium | In first person, your own arms and the ball were cut open or invisible in shots, layups and dunks, because they came closer than the camera can see. | `src/game/play/FollowCamera.js` | The view moves up to the top of the head until the shot is over. Test: `firstPerson.test.js`. | Fixed in 2.4.1 |
+| 24 | Cosmetic | The picture of the park in the menu still showed Larry Bird. | `public/venues/*/thumb.jpg` | All eight pictures are new. | Fixed in 2.4.1 |
+| 25 | **High** | A legend could come back with black skin and no hair (menu: 1, 2, 3, 1). The pictures were thrown away while the next model was about to use them. | `src/game/characters/human/humanAssets.js` | Pictures that somebody asked for in the last 10 seconds stay. Test: `humanAssets.test.js`. | Fixed in 2.4.1 |
+| 26 | **High** | A layup that was still in the hands at the whistle or the final buzzer counted. | `src/game/match/halfCourt.js` | It counts nothing. Test: `threes.test.js`. | Fixed in 2.4.1 |
+| 27 | Medium | NBA rules: too late for the last free throw, and the shooter kept the ball. Old seconds in the paint gave a wrong "3 SECONDS". | `src/game/match/nba.js` | The other team gets the ball, and the seconds start again when the ball changes sides. Tests: `nba.test.js`. | Fixed in 2.4.1 |
+| 28 | Medium | 1 on 1 hung when the ball lay in the very corner. Overtime didn't stop a shot that somebody was holding, and a grab that began before a whistle still took the ball. | `src/game/play/Court.js`, `src/game/match/threes.js` | A ball on the floor can be picked up from a bit further away, overtime stops the shot, and after a whistle nobody can take the ball. Tests: `duel.test.js`, `threes.test.js`. | Fixed in 2.4.1 |
+| 29 | Medium | The dot was green while an opponent went up for a layup, and the grab was a foul. | `src/game/play/Court.js` | It's orange then. Test: `defence.test.js`. | Fixed in 2.4.1 |
+| 30 | Medium | A pause turned the view to the hoop, and the shoot button stayed pressed. | `src/game/play/FollowCamera.js`, `src/game/play/Controls.js` | The view stands still, and all buttons are let go. Tests: `controls.test.js`. | Fixed in 2.4.1 |
+| 31 | Low | First person: an arm came to 4.9 cm from the eyes in a rebound. Broadcast and Sky Cam stayed tilted. The red mark was on the wrong side when you ran toward the camera. Keys held during the countdown got lost. | `src/game/play/`, `src/game/ui/AimDot.jsx` | All four corrected. Tests: `firstPerson.test.js`, `controls.test.js`, `defence.test.js`. | Fixed in 2.4.1 |
+| 32 | Medium | The fans groaned when the opponent missed, and cheered fully for the opponent's dunks. | `src/game/audio/eventBridge.js` | They're on your side. Test: `audio.test.js`. | Fixed in 2.4.1 |
+| 33 | Medium | Text on buttons had the wrong size and colour, and Enter pressed more than the button you were on. | `src/index.css`, `src/game/ui/` | The line that beat Tailwind's classes is gone, and the menus leave Enter to the button. | Fixed in 2.4.1 |
+| 34 | Low | Phones: messages about the key `R`, a player who ran on after a restart, and the page under the notch of an iPhone (not tested on a real iPhone). | `src/game/ui/`, `index.html` | All three corrected. | Fixed in 2.4.1 |
+| 35 | Low | Foot shadows stayed at centre court after a change to or from Low graphics. The trail of the ball was shorter on fast screens. | `src/game/graphics/ContactShadows.jsx`, `src/game/effects/EffectsLayer.jsx` | The shadows look for the new feet, and the trail counts time instead of pictures. | Fixed in 2.4.1 |
+| 36 | Low | From Medium to Low graphics during a game: jagged edges until you leave the game. | `src/game/graphics/quality.js` | A fix would have to build the whole picture again. | Open |
 | - | Info | During testing the machine ran low on memory (1-1.5 GB free with 4 agents + dev servers + browsers); one dev server died with "Committing semi space failed". Not a game bug. | - | - | - |

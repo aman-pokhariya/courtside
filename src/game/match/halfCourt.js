@@ -160,6 +160,7 @@ export class HalfCourtGame {
 
   // Returns the points, for the effects.
   decide(shot) {
+    if (this.state.over || this.state.phase === 'whistle') return 0; // it was still in the hands
     const { player, made } = shot;
     const { team } = player;
     const points = made ? this.worth(shot) : 0;

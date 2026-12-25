@@ -2,27 +2,15 @@
 // Plays the real game with real bodies, in Node.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Group, Vector3 } from 'three';
-import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { loadHumanFiles, loadModel } from '../src/game/characters/dev/loadForNode.mjs';
+import { Vector3 } from 'three';
+import { bodyInNode, moveBody } from '../src/game/characters/dev/loadForNode.mjs';
 import { getCharacter } from '../src/game/characters/roster.js';
-import { LegendBody, LOCOMOTION_CLIPS } from '../src/game/court/legendBody.js';
 import { Court } from '../src/game/play/Court.js';
 import { Player } from '../src/game/play/Player.js';
-import { finish } from '../src/game/steps.js';
 
 const STEP = 1 / 60;
 const RIM = { x: 0, z: -18.8 };
 
-async function makeBody(id) {
-  const [avatar, ...clipFiles] = await Promise.all(['player.glb', ...LOCOMOTION_CLIPS.map(([, url]) => url.split('/').at(-1))].map(loadModel));
-  const body = finish(LegendBody.steps({ scene: clone(avatar.scene), character: getCharacter(id), assets: await loadHumanFiles(id), clipFiles, simple: true }));
-  body.scene.scale.setScalar(body.scale);
-  body.scene.position.y = body.offsetY;
-  const actor = new Group();
-  actor.add(body.scene);
-  return { body, actor };
-}
 
 // Height of the lowest point of the shoes, checked on all their points.
 const point = new Vector3();
@@ -83,10 +71,7 @@ function play(model, id, { at, foe, run, when, slide, press, seconds }) {
     }
     if (me.isCharging && me.charge.value >= 0.74) court.releaseShoot(me);
     court.update(STEP);
-    model.actor.position.set(me.position.x, me.lift, me.position.z);
-    model.actor.rotation.set(0, me.yaw, me.lean, 'YXZ');
-    model.actor.scale.setScalar(me.heightScale);
-    model.body.update(STEP, me.motion, model.actor);
+    moveBody(model, me, STEP);
     if (clock !== null) heights.push({ shoes: lowestOfShoes(model), down: me.lift < 0.005 });
   }
   assert.ok(clock >= seconds, 'the scene plays to its end');
@@ -95,7 +80,7 @@ function play(model, id, { at, foe, run, when, slide, press, seconds }) {
 
 test('the shoes never go through the floor, whatever a player does', async () => {
   for (const id of ['curry', 'shaq']) {
-    const model = await makeBody(id);
+    const model = await bodyInNode(id);
     for (const [name, scene] of Object.entries(SCENES)) {
       const heights = play(model, id, scene);
       const deepest = Math.min(...heights.map(({ shoes }) => shoes));
@@ -107,7 +92,7 @@ test('the shoes never go through the floor, whatever a player does', async () =>
 });
 
 test('a straight leg gives way by bending the knee forward, and gets its pose back', async () => {
-  const model = await makeBody('jordan');
+  const model = await bodyInNode('jordan');
   const { body, actor } = model;
   const bone = (name) => body.scene.getObjectByName(name);
   const names = ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];

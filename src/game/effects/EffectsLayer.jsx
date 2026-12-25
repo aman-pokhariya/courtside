@@ -279,7 +279,7 @@ function createTrail() {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 9;
-  return { mesh, history, count: 0, head: 0, wasFlying: false };
+  return { mesh, history, count: 0, due: 0, head: 0, wasFlying: false };
 }
 
 // ---------- the component ----------
@@ -652,7 +652,12 @@ export default function EffectsLayer({ level = 'high' }) {
     uniforms.uOpacity.value = THREE.MathUtils.damp(uniforms.uOpacity.value, targetOpacity, flying ? 20 : 5, dt);
     if (uniforms.uOpacity.value > 0.003) {
       // Shift history: newest point first. When the ball lands, the tail catches up.
-      for (let i = TRAIL_POINTS - 1; i > 0; i -= 1) trail.history[i].copy(trail.history[i - 1]);
+      // At most 60 times a second, or the trail would be shorter on a fast screen.
+      trail.due = Math.min(trail.due + dt, 1 / 30);
+      if (trail.due >= 1 / 60) {
+        trail.due -= 1 / 60;
+        for (let i = TRAIL_POINTS - 1; i > 0; i -= 1) trail.history[i].copy(trail.history[i - 1]);
+      }
       trail.history[0].copy(ball.position);
       trail.count = Math.min(TRAIL_POINTS, trail.count + 1);
       const positions = trail.mesh.geometry.attributes.position.array;

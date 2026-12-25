@@ -128,6 +128,7 @@ export class NbaGame extends ThreesGame {
     const same = player.team === this.state.ball;
     super.taken(player);
     if (same) this.shotLeft = missed && this.offTheRim ? AFTER_REBOUND : missed ? shotLeft : this.shotLeft;
+    else this.inPaint.clear();
     this.touched = player;
     this.comesIn = this.restarted;
   }
@@ -306,8 +307,10 @@ export class NbaGame extends ThreesGame {
     this.offTheRim = true;
     this.touched = shooter;
     if (line.keeps) this.set({ phase: 'whistle' });
-    else if (made || court.ball.holder === shooter) this.set({ phase: 'live', ...this.afterBasket(team) });
-    else {
+    else if (made || court.ball.holder === shooter) {
+      this.set({ phase: 'live', ...this.afterBasket(team) });
+      if (court.ball.holder === shooter) court.ball.passTo(this.next, 0.1); // too late: it never left the hands
+    } else {
       this.missed = true;
       this.shotLeft = this.shotSeconds;
       this.set({ phase: 'live' });

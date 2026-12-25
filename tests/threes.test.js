@@ -302,3 +302,35 @@ test('whole games end on every level, with passes, blocks and rebounds', () => {
   for (const [what, count] of Object.entries(total)) assert.ok(count > 5, `${what}: ${JSON.stringify(total)}`);
   assert.ok(total.makes / total.attempts > 0.25 && total.makes / total.attempts < 0.65, JSON.stringify(total));
 });
+
+test('a layup that is still in the hands at the whistle does not count', () => {
+  const { players: [me], game, live } = newGame();
+  live();
+  game.set({ scores: [4, 6], phase: 'whistle' });
+  assert.equal(game.decide(shotBy(me)), 0);
+  game.set({ phase: 'over', over: true, winner: 1 });
+  assert.equal(game.decide(shotBy(me, { three: true })), 0);
+  assert.deepEqual([game.state.scores, game.state.winner], [[4, 6], 1]);
+});
+
+test('overtime stops a shot that somebody is still holding', () => {
+  const { court, players: [me], game, run, live } = newGame();
+  live();
+  game.set({ scores: [6, 6] });
+  court.pressShoot();
+  assert.equal(me.action, 'charging');
+  game.left = 0.01;
+  run(0.1);
+  assert.ok(game.state.overtime);
+  assert.notEqual(me.action, 'charging');
+});
+
+test('a grab that began before the whistle takes nothing', () => {
+  const { court, players: [me, , , jordan], game, live } = newGame();
+  live();
+  jordan.place(me.position.x, me.position.z - 1);
+  game.set({ phase: 'whistle' });
+  assert.equal(court.grab(jordan, { side: me.hand, aim: 'ball' }), 'air');
+  assert.equal(court.ball.holder, me);
+  assert.equal(game.state.stats[3].steals, 0);
+});

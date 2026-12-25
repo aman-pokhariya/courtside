@@ -170,3 +170,24 @@ test('game events are turned into sounds without errors', () => {
   sfx.__reset();
   assert.deepEqual(sfx.__errors.map(String), []);
 });
+
+test('the home fans groan about your misses, not about those of the others', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const heard = [];
+  t.mock.method(sfx, 'cheer', (level) => heard.push(level));
+  t.mock.method(sfx, 'groan', () => heard.push('groan'));
+  const uninstall = installAudioEventBridge();
+  const hear = (type, payload) => {
+    heard.length = 0;
+    gameEvents.emit(type, payload);
+    t.mock.timers.tick(1000);
+    return [...heard];
+  };
+  const miss = { made: false, points: 0, zone: 'mid' };
+  assert.deepEqual(hear('shot:result', miss), ['groan'], 'practice');
+  assert.deepEqual(hear('shot:result', { ...miss, yours: true }), ['groan'], 'your miss');
+  assert.ok(hear('shot:result', { ...miss, yours: false }).every((sound) => sound !== 'groan'), 'their miss');
+  const [yours, theirs] = [true, false].map((mine) => hear('dunk', { power: 1, shatter: false, yours: mine })[0]);
+  assert.ok(yours > theirs, 'your dunk is louder');
+  uninstall();
+});

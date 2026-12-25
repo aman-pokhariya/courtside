@@ -1,10 +1,10 @@
-// Venue-card thumbnails: a 640 x 360 JPEG of each venue (TV broadcast view,
-// a legend on court, HUD hidden), saved as public/venues/<id>/thumb.jpg.
+// Venue-card thumbnails: a 640 x 360 JPEG of each venue (close view, a legend
+// on court, HUD hidden), saved as public/venues/<id>/thumb.jpg.
 // The venue select screen shows them automatically.
 //
 //   node scripts/e2e/thumbs.mjs                 venues that have READY.md
 //   node scripts/e2e/thumbs.mjs --all           every venue
-//   node scripts/e2e/thumbs.mjs --venues=beach,gully [--view=broadcast|follow|eyes|close|sky] [--legend=curry]
+//   node scripts/e2e/thumbs.mjs --venues=beach,gully [--view=close|follow|broadcast|eyes|sky] [--legend=curry]
 //
 // Rendered at 2x (1280 x 720) and scaled down, so edges stay smooth.
 // Uses the shared 2-slot browser lock. Dev server: BASE (default http://127.0.0.1:5190).
@@ -21,9 +21,9 @@ const opts = Object.fromEntries(process.argv.slice(2).map((arg) => {
 // One legend per venue so the select screen shows the whole roster.
 const LEGEND_FOR = {
   arena: 'jordan', beach: 'curry', gully: 'iverson', rooftop: 'durant', park: 'kyrie',
-  gym: 'kobe', neon: 'shaq', snow: 'curry',
+  gym: 'kobe', neon: 'shaq', snow: 'lebron',
 };
-const view = opts.view || 'broadcast';
+const view = opts.view || 'close';
 const copyDir = opts.copy || path.join(ROOT, 'screenshots', 'thumbs');
 
 const venues = await loadVenues();

@@ -70,7 +70,7 @@ export function startDunk(player, court, zone, hoop) {
       if (t >= SLAM) {
         slammed = true;
         court.ball.dropThrough(hoop, -6.5, hoop.dirZ * 0.4, 0.1);
-        gameEvents.emit('dunk', { position: rim, landing: { x: to.x, z: to.z }, characterId: character.id, power, shatter });
+        gameEvents.emit('dunk', { position: rim, landing: { x: to.x, z: to.z }, characterId: character.id, yours: player.team === court.me.team, power, shatter });
         court.finishShot(true, { shatter });
       }
     } else {

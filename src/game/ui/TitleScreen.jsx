@@ -38,7 +38,9 @@ export default function TitleScreen() {
   useEffect(() => {
     sfx.startMusic('menu');
     const onKey = (e) => {
-      if (e.code === 'Enter' && !panel && !e.repeat) play();
+      // On a button, Enter presses that button.
+      const onButton = document.activeElement?.closest?.('button');
+      if (e.code === 'Enter' && !panel && !e.repeat && !onButton) play();
       if (e.code === 'Escape' && panel) setPanel(null);
     };
     window.addEventListener('keydown', onKey);
@@ -74,7 +76,7 @@ export default function TitleScreen() {
           <h1 className="mt-2 font-display text-[clamp(3.5rem,11vw,9rem)] leading-[0.85] tracking-wide animate-fade-up [text-shadow:0_8px_40px_rgba(255,107,26,.35)]">
             COURTSIDE<br /><span className="bg-gradient-to-b from-gold to-hoop bg-clip-text text-transparent">LEGENDS</span>
           </h1>
-          <p className="mt-4 max-w-md text-sm text-ink-300 animate-fade-up">Pick an all-time great. Play 1 on 1, 3 on 3 or H-O-R-S-E, or chase records on your own. Seven game modes on ten courts, from a sold-out arena to a beach at sunset and a gully court.</p>
+          <p className="mt-4 max-w-md text-sm text-ink-300 animate-fade-up">Pick an all-time great. Play 1 on 1, 3 on 3 or <span className="whitespace-nowrap">H-O-R-S-E</span>, or chase records on your own. Seven game modes on eight courts, from a sold-out arena to a beach at sunset and a gully court.</p>
 
           <div className="mt-8 flex w-full max-w-xs flex-col gap-3 animate-fade-up">
             <button type="button" autoFocus onClick={play} onMouseEnter={() => gameEvents.emit('ui:hover')} className="menu-btn menu-btn-primary py-4 text-lg" data-testid="play">Play</button>

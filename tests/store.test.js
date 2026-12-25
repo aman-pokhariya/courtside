@@ -98,6 +98,7 @@ test('settings from an older version, or edited by hand, never break the game', 
     'courtside:rival': 'bird',
     'courtside:venue': 'canyon',
     'courtside:rules': 'football',
+    'courtside:records': JSON.stringify({ 'three-point': { score: 36, characterId: 'bird' }, blitz: { score: 41, characterId: 'curry' } }),
   };
   globalThis.localStorage = { getItem: (key) => saved[key] ?? null, setItem(key, value) { saved[key] = value; } };
   try {
@@ -106,6 +107,7 @@ test('settings from an older version, or edited by hand, never break the game', 
     assert.deepEqual([settings.quality, settings.volume, settings.mouseSpeed, settings.view, settings.autoHand, settings.sound], [null, 1, 1, 'follow', false, false]);
     assert.deepEqual([characterId, venueId, rules], [DEFAULT_CHARACTER_ID, DEFAULT_VENUE_ID, 'nba']);
     assert.ok(ROSTER.some(({ id }) => id === rivalId) && rivalId !== characterId);
+    assert.deepEqual(Object.keys(store.get().records), ['blitz'], 'nobody can beat 36 points any more');
     store.updateSettings({ mouseSpeed: 1.6, view: 'eyes', autoHand: true });
     store.pickRules('street');
     const again = await freshStore(undefined);

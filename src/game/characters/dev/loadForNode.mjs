@@ -1,12 +1,14 @@
 // Dev and test helper: loads the avatar and a legend's body files from disk,
 // so the whole dressing pipeline can run in Node (without pictures).
 import { readFile } from 'node:fs/promises';
-import { Texture } from 'three';
+import { Group, Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { applyBodyBuild } from '../bodyBuild.js';
+import { LegendBody, LOCOMOTION_CLIPS } from '../../court/legendBody.js';
 import { finish } from '../../steps.js';
 import { dressingSteps } from '../bodyDress.js';
+import { getCharacter } from '../roster.js';
 import { parsePack } from '../../loading/pack.js';
 
 const MODELS = new URL('../../../../public/models/', import.meta.url);
@@ -32,6 +34,25 @@ export async function loadHumanFiles(id) {
   moves ??= parsePack(await read('humans/moves.bin'));
   const textures = Object.fromEntries(['head', 'body', 'hair', 'eye', 'pores', 'curls', 'braid'].map((name) => [name, new Texture()]));
   return { id, base, moves, shape: parsePack(await read(`humans/${id}.bin`)), textures };
+}
+
+// The moving body of a legend on its actor, as court/HumanPlayer.jsx puts it on the court.
+export async function bodyInNode(id) {
+  const [avatar, ...clipFiles] = await Promise.all(['player.glb', ...LOCOMOTION_CLIPS.map(([, url]) => url.split('/').at(-1))].map(loadModel));
+  const body = finish(LegendBody.steps({ scene: clone(avatar.scene), character: getCharacter(id), assets: await loadHumanFiles(id), clipFiles, simple: true }));
+  body.scene.scale.setScalar(body.scale);
+  body.scene.position.y = body.offsetY;
+  const actor = new Group();
+  actor.add(body.scene);
+  return { body, actor };
+}
+
+// Moves it to where the player is now, and into their pose.
+export function moveBody({ body, actor }, player, dt) {
+  actor.position.set(player.position.x, player.lift, player.position.z);
+  actor.rotation.set(0, player.yaw, player.lean, 'YXZ');
+  actor.scale.setScalar(player.heightScale);
+  body.update(dt, player.motion, actor);
 }
 
 // { scene, profile, assets, dressing } for one roster entry. simple: without cloth physics

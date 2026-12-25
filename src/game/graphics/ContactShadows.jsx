@@ -89,9 +89,11 @@ export function PlayerShadow({ player, bodyRef, level }) {
     blobs.body.scale.set(1.25 * scale, 0.95 * scale, 1);
     blobs.body.material.opacity = 0.42 * strength;
 
+    const body = bodyRef.current?.children[0]; // another one after a change of the graphics level
+    if (feet.body !== body) Object.assign(feet, { body, Left: null, Right: null });
     for (const side of ['Left', 'Right']) {
       const blob = blobs[side];
-      feet[side] ??= bodyRef.current?.getObjectByName(`${side}Foot`) ?? null;
+      feet[side] ??= body?.getObjectByName(`${side}Foot`) ?? null;
       const toes = feet[side]?.getObjectByName(`${side}ToeBase`);
       blob.visible = Boolean(toes);
       if (!toes) continue;

@@ -271,7 +271,7 @@ export class Court {
 
   // Would a grab with the dot get the ball right now?
   get isOnBall() {
-    return this.canReach() && this.aim === 'ball' && !isShielded(this.me, this.ball.holder, this.ball.position);
+    return this.canReach() && this.aim === 'ball' && this.howGrabbed(this.me, this.ball.holder, null, 'ball') === 'strip';
   }
 
   // A grab at the ball of somebody close by. windUp: seconds in which everybody
@@ -436,7 +436,7 @@ export class Court {
     }
     if (ball.state === 'free' && ball.velocity.y === 0 && Math.hypot(ball.velocity.x, ball.velocity.z) < 0.6) {
       ball.setState('loose');
-      if (!this.rules.live) this.say('Rebound! Run to the ball or press R.');
+      if (!this.rules.live) this.say('Rebound! Run to the ball.');
     }
     this.pickUp();
   }
@@ -446,7 +446,7 @@ export class Court {
   pickUp() {
     const { ball, rules } = this;
     let taker = null;
-    let nearest = rules.live ? CATCH_REACH : PICK_UP_REACH;
+    let nearest = rules.live && ball.state !== 'loose' ? CATCH_REACH : PICK_UP_REACH;
     for (const player of this.players) {
       const up = rules.live && player.action === 'jumping';
       if ((player.action !== 'free' && !up) || player.noHands > 0 || !rules.canPickUp(player)) continue;

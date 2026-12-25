@@ -5,7 +5,7 @@ import test from 'node:test';
 import { getCharacter, ROSTER } from '../src/game/characters/roster.js';
 import { HOOPS } from '../src/game/court/courtConfig.js';
 import { Court, DEFAULT_RULES } from '../src/game/play/Court.js';
-import { aimAt, guardedEase, inFront, isGuarded, isShielded, pressureBy, stealChance } from '../src/game/play/defence.js';
+import { sideInView, aimAt, guardedEase, inFront, isGuarded, isShielded, pressureBy, stealChance } from '../src/game/play/defence.js';
 import { airTime, leapOf } from '../src/game/play/moves/jump.js';
 import { chooseFinish } from '../src/game/play/moves/layup.js';
 import { Player } from '../src/game/play/Player.js';
@@ -340,4 +340,25 @@ test('a defender goes down into the stance in front of the ball, and never with 
   court.give(b);
   assert.equal(b.guarding, null);
   assert.ok(!b.isSliding);
+});
+
+test('the dot is not green while they go up to the hoop: that grab would be a foul', () => {
+  const { court, a, b } = newDuel();
+  court.control(b);
+  court.update(STEP);
+  const from = { x: b.position.x, y: 2.2, z: b.position.z - 4 };
+  const { x, y, z } = court.ball.position;
+  const length = Math.hypot(x - from.x, y - from.y, z - from.z);
+  court.sight = { eye: from, way: { x: (x - from.x) / length, y: (y - from.y) / length, z: (z - from.z) / length } };
+  assert.ok(court.isOnBall);
+  a.begin('layup', { update() {} });
+  assert.ok(!court.isOnBall);
+});
+
+test('the warning is on the side where you see the ball, also when you run toward the camera', () => {
+  const player = { x: 1, z: -5 };
+  const looking = (x, z) => ({ way: { x, y: 0, z } });
+  assert.equal(sideInView(looking(0, -1), player, { x: 1.4, z: -5 }), 'right');
+  assert.equal(sideInView(looking(0, 1), player, { x: 1.4, z: -5 }), 'left');
+  assert.equal(sideInView(looking(1, 0), player, { x: 1, z: -4.6 }), 'right');
 });

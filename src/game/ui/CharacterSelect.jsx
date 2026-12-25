@@ -71,7 +71,8 @@ export default function CharacterSelect() {
     <div className="relative flex h-full flex-col overflow-hidden">
       <MenuBackdrop accent={player.accent} />
       <header className="relative z-10 flex items-center justify-between px-5 pt-5">
-        <button type="button" onClick={back} className="menu-btn whitespace-nowrap !px-4 !py-2 text-xs">← Back</button>
+        {/* Here Enter and Space go back. Everywhere else they pick the legend. */}
+        <button type="button" onClick={back} onKeyDown={(e) => { if (e.code === 'Enter' || e.code === 'Space') e.stopPropagation(); }} className="menu-btn whitespace-nowrap !px-4 !py-2 text-xs">← Back</button>
         <h1 className="whitespace-nowrap font-display text-xl tracking-[0.12em] min-[380px]:text-2xl sm:text-4xl">CHOOSE YOUR LEGEND</h1>
         <span className="hidden text-xs text-ink-400 lg:block"><span className="kbd">←</span> <span className="kbd">→</span> browse · <span className="kbd">Enter</span> pick</span>
       </header>
@@ -85,6 +86,7 @@ export default function CharacterSelect() {
               key={p.id}
               type="button"
               onClick={() => choose(i)}
+              onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setIndex(i); }}
               onDoubleClick={confirm}
               data-testid={`legend-${p.id}`}
               className={`group relative overflow-hidden rounded-2xl border p-2.5 text-left transition ${i === index ? 'scale-[1.03] border-white/70 shadow-[0_0_30px_-6px_var(--glow)]' : 'border-white/10 opacity-80 hover:opacity-100'}`}

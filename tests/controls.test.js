@@ -210,3 +210,60 @@ test('V goes through all views, and a dot is only there with a caught mouse', ()
   }
   assert.equal(me.action, 'free');
 });
+
+test('a pause leaves the view where it is', () => {
+  const { court, camera, run } = newGame();
+  camera.hold(true);
+  camera.aim = RIM;
+  run(2);
+  camera.yaw = Math.PI; // you look away from your hoop
+  camera.hold(false);   // the menu gets the mouse
+  court.paused = true;
+  run(2);
+  assert.equal(camera.yaw, Math.PI);
+});
+
+test('a button that was down when the game paused is not down any more', () => {
+  const { court, me, controls, run } = newGame();
+  controls.mouseDown(LEFT);
+  controls.release();
+  run(1.5);
+  assert.equal(me.action, 'free');
+  court.fake();
+  run(1.5);
+  assert.equal(me.action, 'free');
+});
+
+test('from the side and from above the mouse only tilts the view for a moment', () => {
+  for (const id of ['broadcast', 'sky']) {
+    const { camera, controls, run } = newGame();
+    camera.hold(true);
+    camera.setView(id);
+    camera.aim = RIM;
+    run(1);
+    controls.mouseMoved(0, -200);
+    assert.ok(Math.abs(camera.pitch - camera.usualPitch) > 0.1, `${id} tilts`);
+    run(5);
+    assert.ok(Math.abs(camera.pitch - camera.usualPitch) < 0.02, `${id} goes back`);
+  }
+});
+
+test('keys that you hold during the countdown count when the game starts', () => {
+  const { controls } = newGame();
+  Object.assign(globalThis, { window: new EventTarget(), document: new EventTarget() });
+  try {
+    const stop = controls.listen(new EventTarget());
+    const send = (type, code) => window.dispatchEvent(Object.assign(new Event(type), { code }));
+    controls.enabled = false;
+    send('keydown', 'ShiftLeft');
+    send('keydown', 'KeyW');
+    controls.enabled = true;
+    assert.ok(controls.is('sprint') && controls.is('up'));
+    send('keyup', 'ShiftLeft');
+    assert.ok(!controls.is('sprint') && controls.is('up'));
+    stop();
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+});

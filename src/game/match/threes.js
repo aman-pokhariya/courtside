@@ -58,6 +58,7 @@ export class ThreesGame extends HalfCourtGame {
   }
 
   isProtected(holder) {
+    if (this.state.phase !== 'live') return true; // somebody grabbed just before the whistle
     return this.restarted && flatDistance(holder.position, this.rim) < UNDER_THE_RIM;
   }
 
@@ -156,6 +157,7 @@ export class ThreesGame extends HalfCourtGame {
       return;
     }
     this.before = this.state.scores;
+    this.players.forEach((player) => this.court.cancelShoot(player));
     this.call({ kind: 'clock', title: 'OVERTIME', sub: 'The first team to make 2 points wins' });
     this.set({ phase: 'whistle', overtime: true, ball: 1, mustClear: false });
   }

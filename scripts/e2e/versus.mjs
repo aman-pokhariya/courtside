@@ -439,9 +439,14 @@ async function phoneTeams(page) {
     return [...document.querySelectorAll('[data-testid="edge-mark"]')].filter((mark) => mark.style.opacity === '1').map((mark) => mark.dataset.side);
   });
   log('a mark at the edge shows a teammate outside the picture', marks.includes('right'), marks.join(', '));
+  // Nobody in between: a computer player could catch the pass.
+  await page.evaluate(() => {
+    const { me, players } = window.__game.court;
+    players.filter(({ team }) => team !== me.team).forEach(({ position }, i) => Object.assign(position, { x: me.position.x - 4 - i, z: me.position.z + 5 }));
+  });
   await button('Pass').tap();
   const state = await until(page, (s) => s.holder > 0, 3000);
-  log('the button passes', [1, 2].includes(state.holder) && state.me === state.holder);
+  log('the button passes', [1, 2].includes(state.holder) && state.me === state.holder, `from 0 to ${state.holder}`);
   const { me } = await theirBall(page);
   await button('Play another teammate').tap();
   log('the button switches', (await readGame(page)).me !== me);

@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import { readdir, stat } from 'node:fs/promises';
 import test from 'node:test';
-import { Triangle, Vector3 } from 'three';
+import { ShaderLib, Texture, Triangle, Vector3 } from 'three';
 import { dressInNode, loadHumanFiles } from '../src/game/characters/dev/loadForNode.mjs';
+import { createSkinMaterial } from '../src/game/characters/human/skinMaterial.js';
 import { ROSTER } from '../src/game/characters/roster.js';
 
 const FOLDER = new URL('../public/models/humans/', import.meta.url);
@@ -29,6 +30,17 @@ test('humans: the shared file is consistent', async () => {
     const limit = { head: meta.points, body: meta.points, lashes: meta.points, yoke: arrays['fabric.free'].length, cloth: arrays['fabric.free'].length }[name];
     if (limit) assert.ok(arrays[`${name}.point`].every((p) => p < limit), `${name}: known points`);
   }
+});
+
+// Behind glass a 0 from the body file can arrive as -0.1. The skin shader worked
+// out a power of that, and the picture got big black boxes (High and Ultra).
+test('humans: the skin shader keeps the numbers of the body file between 0 and 1', () => {
+  const { vertexShader, fragmentShader } = ShaderLib.physical;
+  const shader = { uniforms: {}, vertexShader, fragmentShader };
+  createSkinMaterial({ pores: new Texture() }).onBeforeCompile(shader);
+  const uses = shader.fragmentShader.split('\n').filter((line) => line.includes('vSurface'));
+  assert.deepEqual(uses.map((line) => line.trim()), ['varying vec4 vSurface;', 'skinSurface = saturate( vSurface );']);
+  assert.ok(shader.fragmentShader.includes('float openAir = skinSurface.x;'));
 });
 
 test('humans: every legend has all files, and together they stay small', async () => {

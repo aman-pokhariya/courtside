@@ -92,7 +92,7 @@ export default function GameHud({ panel, hint, hintActive = false, looseBall = f
           <p className="flex items-center gap-2 rounded-full bg-white/90 px-4 py-1.5 text-xs font-bold text-black" data-testid="click-to-look"><MouseIcon side="left" /> Click the court to look around with the mouse</p>
         )}
         {looseBall && (
-          <p className="rounded-full bg-amber-500/90 px-4 py-1 text-xs font-black tracking-widest text-black">LOOSE BALL · RUN TO IT OR PRESS R</p>
+          <p className="rounded-full bg-amber-500/90 px-4 py-1 text-xs font-black tracking-widest text-black">LOOSE BALL · RUN TO IT OR {coarse ? 'TAP BALL' : 'PRESS R'}</p>
         )}
         {hint && (
           <p className={`rounded-full px-3.5 py-1 text-center text-[11px] font-bold tracking-widest uppercase ${hintActive ? 'bg-gold text-black' : 'bg-black/60 text-white/90'}`} data-testid="hint">{hint}</p>

@@ -124,6 +124,7 @@ export default function ModeSelect() {
       const step = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code];
       if (step) {
         e.preventDefault();
+        document.activeElement?.blur?.(); // from now on Enter starts the game
         choose((index + step + MODES.length) % MODES.length);
       }
       const turn = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 }[e.code];

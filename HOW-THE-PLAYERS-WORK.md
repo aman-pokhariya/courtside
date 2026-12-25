@@ -12,7 +12,7 @@ This page explains how the players in Courtside Legends are made: the bodies, fa
 | Hair and beards | Many thin see-through layers stacked on top of each other | [`human/hair.js`](src/game/characters/human/hair.js) |
 | Eyes | Real eyeballs with a clear front, blinking lids and lashes | [`human/eyes.js`](src/game/characters/human/eyes.js) |
 | Clothes | A physics simulation that runs 3 to 4 times in every frame | [`clothSim.js`](src/game/characters/clothSim.js) |
-| Layups, dunks and blocks | Recordings of real people, with feet and hands corrected by the game | [`moveRig.js`](src/game/court/moveRig.js), [`footRig.js`](src/game/court/footRig.js) |
+| Layups, dunks and blocks | Recordings of real people, with feet and hands corrected by the game. A dunk is a recorded layup that the game lifts up to the rim | [`moveRig.js`](src/game/court/moveRig.js), [`footRig.js`](src/game/court/footRig.js) |
 | The crowd | A flip-book of movements that the graphics card reads by itself | [`src/game/crowd/`](src/game/crowd/) |
 
 ## 1. The body: one model, eight people
@@ -83,7 +83,7 @@ Two details make it stable. The steps are small (3 to 4 per frame), and the resu
 
 > **Picture this:** you put stickers on a friend's elbows, knees and feet, film them in the dark and later connect only the dots. You'd still see a person walking.
 
-That's **motion capture**. Many cameras film small markers on a person's body, and a computer works out how every bone turned. Layups, dunks, blocks and the defensive slide are such recordings, from a free library of Carnegie Mellon University.
+That's **motion capture**. Many cameras film small markers on a person's body, and a computer works out how every bone turned. Layups, blocks and the defensive slide are such recordings, from a free library of Carnegie Mellon University. A dunk starts as a recorded layup, and the game then moves the body and the hands up to the rim.
 
 A recording doesn't fit right away, because our players have other arm and leg lengths. Two steps fix that:
 
@@ -120,7 +120,7 @@ Start the game with `npm run dev`, then:
 
 - **three.js** draws the 3D scene in the browser, **React Three Fiber** lets React control it, and **GLSL** is the language of the shaders.
 - **MakeHuman** (free, CC0) for body shapes and skin photos, and **Mixamo's** skeleton layout for the bones.
-- **CMU Graphics Lab Motion Capture Database** (free) for layups, dunks, blocks and the defensive slide.
+- **CMU Graphics Lab Motion Capture Database** (free) for layups (also the start of every dunk), blocks and the defensive slide.
 - **Node.js** scripts build the bodies once, ahead of time. **Python** with Pillow only saves the pictures.
 - **Playwright** opens the game in a real browser, plays it and takes screenshots. That's how the faces and clothes were checked.
 

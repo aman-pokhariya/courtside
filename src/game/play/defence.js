@@ -80,6 +80,11 @@ export function aimAt(sight, ball) {
   return beside < help ? 'ball' : beside < help + 0.26 ? 'near' : 'far';
 }
 
+// On which side of a player do you see the ball? (They may run toward the camera.)
+export function sideInView({ way }, player, ball) {
+  return (ball.z - player.z) * way.x - (ball.x - player.x) * way.z > 0 ? 'right' : 'left';
+}
+
 // ---- passes --------------------------------------------------------------------
 export const PASS_SPEED = 13;     // m/s
 const PASS_REACH = 0.8;           // metres beside the way of the ball

@@ -6,9 +6,10 @@
 // EVENT CATALOGUE (payload fields in braces; positions are plain {x, y, z} in metres)
 //   'shot:charge'     { characterId }                    shot meter started
 //   'shot:release'    { power, grade, mine, position }   grade: 'perfect' | 'good' | 'early' | 'late'; mine: by your player
-//   'shot:result'     { made, points, swish, perfect, deep, zone, distance, streak, onFire, position, characterId }
+//   'shot:result'     { made, points, swish, perfect, deep, zone, distance, streak, onFire, position, characterId, yours }
 //                     zone: 'paint' | 'mid' | 'three' | 'deep' | 'dunk' | 'free' (free throw)
 //                     callout: false = no big text, points: undefined = this mode has none
+//                     yours: false = by the other team (also in 'dunk')
 //   'shot:leave'      {}                                 the ball left the hand
 //   'ball:dribble'    { strength }                       one bounce of the dribble
 //   'dribble:cross'   { mine }                           a crossover: the ball goes to the other hand
@@ -17,7 +18,7 @@
 //   'backboard:hit'   { position, strength }
 //   'ball:bounce'     { position, strength }             ball hit the floor (dribble or loose ball)
 //   'net:swish'       { position }
-//   'dunk'            { position, landing, characterId, power, shatter }   landing: where the feet come down,
+//   'dunk'            { position, landing, characterId, yours, power, shatter }   landing: where the feet come down,
 //                     shatter: backboard broke (Shaq)
 //   'fire:start'      { characterId, modeId }            3 makes in a row: "on fire"
 //   'fire:end'        {}

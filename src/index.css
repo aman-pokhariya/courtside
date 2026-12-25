@@ -50,12 +50,13 @@ html, body, #root {
 
 body { overflow: hidden; user-select: none; -webkit-user-select: none; }
 
-button { cursor: pointer; font: inherit; color: inherit; }
+/* No font or colour here: outside Tailwind's layers they would beat its text-… classes. */
+button { cursor: pointer; }
 button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 3px; }
 
 /* Shared look for menus */
 .menu-btn {
-  display: flex; align-items: center; justify-content: center; gap: .6rem;
+  display: flex; align-items: center; justify-content: center; gap: .6rem; min-height: 2.75rem;
   border-radius: 14px; padding: .9rem 1.4rem; font-weight: 800; letter-spacing: .06em;
   text-transform: uppercase; transition: transform .15s ease, background .2s ease, box-shadow .2s ease, border-color .2s ease;
   border: 1px solid rgb(255 255 255 / .14); background: rgb(255 255 255 / .06); backdrop-filter: blur(10px);

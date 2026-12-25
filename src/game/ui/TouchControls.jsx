@@ -43,6 +43,8 @@ function VirtualJoystick({ joystick }) {
     Object.assign(joystick, { x: 0, y: 0, far: false });
     if (knobRef.current) knobRef.current.style.transform = 'translate(0, 0)';
   };
+  // Gone with a finger still on it (restart): your player would run on alone.
+  useEffect(() => () => { Object.assign(joystick, { x: 0, y: 0, far: false }); }, [joystick]);
   return (
     <div
       ref={padRef}

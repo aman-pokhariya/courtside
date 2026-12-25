@@ -144,12 +144,10 @@ export function watchPage(page) {
 
 // Hide every HUD / overlay layer of the game screen, leaving only the 3D canvas.
 export const HIDE_HUD = () => {
-  const canvas = document.querySelector('canvas');
-  if (!canvas) return false;
-  let root = canvas;
-  while (root.parentElement && root.parentElement.tagName !== 'MAIN' && root.parentElement !== document.body) root = root.parentElement;
-  const keep = [...root.children].find((child) => child.contains(canvas));
-  for (const child of root.children) if (child !== keep) child.style.visibility = 'hidden';
+  if (!document.querySelector('canvas')) return false;
+  const rule = document.createElement('style');
+  rule.textContent = '#root * { visibility: hidden !important; } #root canvas { visibility: visible !important; }';
+  document.head.append(rule);
   return true;
 };
 

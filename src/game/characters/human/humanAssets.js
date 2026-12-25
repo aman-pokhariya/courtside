@@ -41,6 +41,7 @@ const shared = (name, options) => once(name, () => fetchTexture(name, options));
 const humans = new Map();
 const users = new Map(); // legend -> how many models on screen use the pictures
 const KEEP = 2; // legends kept ready after they leave the screen
+const asked = new Map(); // legend -> when somebody last wanted the files
 const idle = [];
 
 // Call while a model uses the files; returns the release function. A legend's
@@ -56,8 +57,9 @@ export function retainHuman(id) {
     users.set(id, users.get(id) - 1);
     if (users.get(id) > 0) return;
     idle.push(id);
-    while (idle.length > KEEP) {
-      const old = idle.shift();
+    for (const old of idle.slice(0, -KEEP)) {
+      if (performance.now() - asked.get(old) < 10000) continue; // somebody is about to wear them
+      idle.splice(idle.indexOf(old), 1);
       const human = humans.get(old);
       humans.delete(old);
       requests.delete(old);
@@ -72,6 +74,7 @@ export function retainHuman(id) {
 }
 
 export function loadHuman(id) {
+  asked.set(id, performance.now());
   if (!humans.has(id)) {
     const human = (async () => {
       const [base, moves, shape, head, body, hair, pores, curls, braid] = await Promise.all([

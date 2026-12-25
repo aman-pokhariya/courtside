@@ -107,7 +107,8 @@ function HazeBand() {
         // top 8% fades out over the photo's horizon; a warm city glow just below it
         // fades in just under the photo's horizon; denser further down
         float alpha = smoothstep(0.985, 0.9, vH) * (0.55 + 0.45 * smoothstep(0.9, 0.6, vH));
-        float glow = exp(-pow((vH - 0.88) * 12.0, 2.0));
+        float away = (vH - 0.88) * 12.0;
+        float glow = exp(-away * away); // pow() of a negative number is not allowed
         vec3 col = uColor * (0.55 + 0.25 * vH) + uGlow * glow * 0.35;
         gl_FragColor = vec4(col, alpha);
         #include <colorspace_fragment>

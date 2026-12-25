@@ -27,6 +27,11 @@ const NEAR = 0.1;
 const NEAR_EYES = 0.04;
 const SHOULDER = { right: 0.62, up: 1.7, pitch: 0.2 };
 const EYES = new Vector3(0, 0.09, 0.1); // from the joint of the head
+// In a shot the hands and the ball go up right in front of the face, closer than
+// a camera can see: they were cut open. So the eyes move to the top of the head
+// until the shot is over. (metres from the joint of the head; seconds)
+const ABOVE = { up: 0.32, back: 0.14, there: 0.2, down: 0.6 };
+const HANDS_UP = new Set(['shooting', 'lowering', 'faking', 'layup', 'dunking', 'jumping']);
 const HEAD = new Vector3(0, 1.62, 0.06);
 const [LOWEST_LOOK, HIGHEST_LOOK] = [-1.1, 1.35]; // radians, up and down
 const MOUSE = 0.0022;    // radians per pixel
@@ -70,6 +75,7 @@ export class FollowCamera {
 
     // Turned by the mouse
     this.held = false;         // the mouse is caught
+    this.still = false;        // the game is paused: the view doesn't turn by itself
     this.mouseSpeed = 1;
     this.rest = 9;             // seconds since the mouse (or a finger) turned the view
     this.kind = 'outside';     // 'outside' | 'shoulder' | 'eyes'
@@ -79,6 +85,7 @@ export class FollowCamera {
     this.fromLook = new Vector3();
     this.anchor = new Vector3(); // the player, a little smoother
     this.head = HEAD.clone();
+    this.above = 0;            // 0..1: how far the eyes are on their way up
     this.focus = new Vector3(); // the shoulder or the eyes: the view turns round this point
     this.way = new Vector3(0, 0, -1);
     this.back = 5;             // metres behind the shoulder
@@ -231,7 +238,9 @@ export class FollowCamera {
   fromOutside(dt, player, further) {
     const { action, lift } = player;
     const position = this.centre(player);
-    const follows = this.aim && (!this.held || this.rest > LOOKED_ROUND);
+    const follows = this.aim && !this.still && (!this.held || this.rest > LOOKED_ROUND);
+    // The mouse can also tilt it: back to the usual angle.
+    if (follows && this.held) this.pitch += (this.usualPitch - this.pitch) * (1 - Math.exp(-dt * 3));
     if (follows && Math.hypot(position.x - this.aim.x, position.z - this.aim.z) > 2) {
       const angle = Math.atan2(position.x - this.aim.x, position.z - this.aim.z) * (this.also ? 0.7 : 1) + this.side * 0.6;
       this.yaw += wrapAngle(angle - this.yaw) * (1 - Math.exp(-dt * 3));
@@ -264,9 +273,14 @@ export class FollowCamera {
 
   // The body moves the head a little; not all of that belongs in the picture.
   throughEyes(dt, player) {
-    const { head, way } = this;
-    head.lerp(player.motion.view.head, 1 - Math.exp(-dt * 8));
-    toWorld(this.eye, eyes.copy(head).add(EYES), player);
+    const { head, way, eye } = this;
+    const { action, celebration, heightScale } = player;
+    head.lerp(player.motion.view.head, 1 - Math.exp(-dt * (action === 'free' ? 8 : 20)));
+    this.above = clamp(this.above + (HANDS_UP.has(action) || celebration.active ? dt / ABOVE.there : -dt / ABOVE.down), 0, 1);
+    const above = smooth(this.above);
+    toWorld(eye, eyes.copy(head).addScaledVector(EYES, 1 - above), player);
+    const back = ABOVE.back * above * heightScale;
+    eye.set(eye.x + Math.sin(this.yaw) * back, eye.y + ABOVE.up * above * heightScale, eye.z + Math.cos(this.yaw) * back);
     viewDirection(this.yaw, this.pitch, way);
     this.focus.copy(this.eye);
     this.look.copy(this.eye).addScaledVector(way, 4);

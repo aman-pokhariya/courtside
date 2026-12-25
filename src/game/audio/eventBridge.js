@@ -28,6 +28,12 @@ function setHype(level) {
 
 function onShotResult(shot) {
   const points = shot.points ?? 2;
+  if (!shot.made && shot.yours === false) {
+    // The others missed: good news for the home fans.
+    setTimeout(() => sfx.cheer(0.2), 160);
+    setHype(hype + 0.03);
+    return;
+  }
   if (!shot.made) {
     setTimeout(() => sfx.groan(), 160);
     setHype(hype - 0.08);
@@ -54,14 +60,15 @@ function onShotResult(shot) {
 }
 
 function onDunk(dunk) {
+  const home = dunk.yours !== false;
   sfx.dunk(dunk.power ?? 1);
-  setHype(hype + 0.2);
+  setHype(hype + (home ? 0.2 : 0.05));
   if (dunk.shatter) {
     setTimeout(() => sfx.glassShatter(), 40);
-    setTimeout(() => sfx.cheer(1), 200);
+    setTimeout(() => sfx.cheer(home ? 1 : 0.6), 200);
     sfx.announce('Glass shattered!', true);
   } else {
-    setTimeout(() => sfx.cheer(0.85), 150);
+    setTimeout(() => sfx.cheer(home ? 0.85 : 0.4), 150);
     if (Math.random() < 0.6) sfx.announce(pick(['Slam dunk!', 'Throw it down!', 'Monster jam!']));
   }
 }

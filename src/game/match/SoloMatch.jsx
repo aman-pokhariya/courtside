@@ -17,6 +17,7 @@ import GameHud from '../ui/GameHud.jsx';
 import PauseMenu from '../ui/PauseMenu.jsx';
 import ResultsScreen from '../ui/ResultsScreen.jsx';
 import ScorePanel from '../ui/ScorePanel.jsx';
+import { isCoarsePointer } from '../ui/TouchControls.jsx';
 import { useClock, useCountdown, useGameSound, useMessages, useMouse, usePause } from './hooks.js';
 
 const RESULTS_DELAY = 1600;      // ms: the last shot can land first
@@ -117,7 +118,7 @@ export default function SoloMatch({ mode, stage, ready }) {
       else say(`${shot.grade === 'perfect' ? 'Perfect release! ' : ''}${LAYUPS[shot.style]?.label ?? ZONE_LABELS[shot.zone] ?? 'Shot'} ${points}`);
     } else {
       const why = { early: 'Released too early', late: 'Released too late', good: 'Unlucky bounce' }[shot.grade] ?? 'Missed';
-      say(`${why}. ${mode.autoReturn ? 'Ball coming back.' : 'Grab the rebound or press R.'}`);
+      say(`${why}. ${mode.autoReturn ? 'Ball coming back.' : `Grab the rebound or ${isCoarsePointer() ? 'tap BALL' : 'press R'}.`}`);
     }
 
     if (!outcome.rackDone || next.over) return;
